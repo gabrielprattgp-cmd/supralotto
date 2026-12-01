@@ -67,6 +67,16 @@ def configure_session(app) -> None:
         or bool(os.environ.get("RENDER_EXTERNAL_URL"))
         or bool(os.environ.get("RAILWAY_ENVIRONMENT"))
     )
+    is_cloudflare_d1 = os.environ.get("SUPRALOTTO_D1", "").strip() == "1"
+
+    # Python Workers expose secrets through the per-request ``workers.env``
+    # binding, not as process environment variables during module import.
+    # worker.py installs a WSGI middleware that injects SESSION_SECRET from
+    # that binding before Flask opens the session for each request. Use a
+    # non-random bootstrap value only during app construction; the middleware
+    # refuses requests if the real binding is missing.
+    if is_cloudflare_d1 and not session_secret:
+        session_secret = "cloudflare-session-secret-injected-per-request"
 
     if is_production and not session_secret:
         # A missing SESSION_SECRET in production is exactly what causes the

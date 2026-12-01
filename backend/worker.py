@@ -25,6 +25,47 @@ from workers import wsgi  # noqa: E402
 from app import app  # noqa: E402
 
 
+class WorkerSecretsMiddleware:
+    """Expose Cloudflare secret bindings before Flask handles a request.
+
+    Workers secrets are available on the WSGI ``workers.env`` binding, not
+    through ``os.environ`` at module import time. Flask needs its signing
+    key before its session interface runs, so copy the configured secret
+    into the app immediately before each request enters Flask.
+    """
+
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        worker_env = environ.get("workers.env")
+        session_secret = getattr(worker_env, "SESSION_SECRET", None)
+        if not session_secret:
+            body = b'{"success":false,"error":"Cloudflare SESSION_SECRET is not configured."}'
+            start_response(
+                "503 Service Unavailable",
+                [
+                    ("Content-Type", "application/json"),
+                    ("Cache-Control", "no-store"),
+                    ("Content-Length", str(len(body))),
+                ],
+            )
+            return [body]
+
+        app.secret_key = str(session_secret)
+        for name in (
+            "TOKEN_ENCRYPTION_KEY",
+            "GOOGLE_CLIENT_ID",
+            "GOOGLE_CLIENT_SECRET",
+            "GOOGLE_REDIRECT_URI",
+        ):
+            value = getattr(worker_env, name, None)
+            if value:
+                os.environ[name] = str(value)
+
+        return self.wsgi_app(environ, start_response)
+
+
 @app.get("/__migration/health")
 def migration_health():
     """Read-only readiness probe; confirms the Worker can see its D1 binding."""
@@ -49,4 +90,5 @@ def serve_frontend(path: str):
     return Response(body, status=asset_response.status, headers=asset_response.headers)
 
 
+app.wsgi_app = WorkerSecretsMiddleware(app.wsgi_app)
 Default = wsgi.entrypoint(app)
