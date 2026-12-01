@@ -1,0 +1,28 @@
+# Render Blueprint for SupraLotto Backend
+services:
+  - type: web
+    name: supralotto-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+
+      - key: DATABASE_URL
+        sync: false
+
+      - key: SESSION_SECRET
+        sync: false
+
+      - key: APP_BASE_URL
+        sync: false
+
+      - key: FRONTEND_URL
+        sync: false
+
+      - key: ALLOWED_ORIGINS
+        sync: false

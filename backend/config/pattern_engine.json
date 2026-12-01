@@ -1,0 +1,13 @@
+{
+  "rolling_windows": [10, 20, 30, 50, 100],
+  "minimum_records_required": 30,
+  "maximum_displayed_confidence": 85,
+  "enable_lotto_intelligent_picks": true,
+  "enable_color_game_intelligent_picks": true,
+  "enable_cross_platform_analysis": false,
+  "enable_machine_learning": false,
+  "exclude_low_quality_records": true,
+  "minimum_data_quality_score": 80,
+  "automatic_evaluation": true,
+  "create_backup_before_rebuild": true
+}

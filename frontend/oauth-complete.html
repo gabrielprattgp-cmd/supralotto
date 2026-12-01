@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SupraLotto — Google Connected</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0a0a14;color:#f0f0f8;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:20px}
+  .box{max-width:360px}
+  h2{margin-bottom:8px}
+  .ok{color:#2ecc71}
+  .err{color:#ff4757}
+  p{color:#9090b8;font-size:14px;line-height:1.5}
+</style>
+</head>
+<body>
+  <div class="box">
+    <h2 id="title">Working…</h2>
+    <p id="detail"></p>
+  </div>
+  <script>
+    // Landing spot for the OAuth popup after the backend finishes the Google
+    // handshake and redirects here (see FRONTEND_URL in the backend's .env).
+    // Tells the opener window (Profile / Storage Settings) to refresh itself
+    // immediately via postMessage, then closes. If postMessage or window.close
+    // are unavailable/blocked, this page still shows a clear manual message —
+    // and the opener's focus/visibilitychange listeners (plus its popup-closed
+    // poll) are independent fallbacks that don't depend on this page at all.
+    const params = new URLSearchParams(window.location.search);
+    const rawStatus = params.get('status');
+    // "already_connected" (a replayed callback URL that's actually fine —
+    // the user IS connected) is treated as success for BroadcastChannel/UI
+    // purposes: same green state, same "connected" signal to the main app,
+    // just a slightly different message so it's not confused with a fresh
+    // first-time connect.
+    const oauthStatus = (rawStatus === 'success' || rawStatus === 'already_connected') ? 'success' : 'error';
+    const email = params.get('email') || '';
+    const message = params.get('message') || '';
+    const title = document.getElementById('title');
+    const detail = document.getElementById('detail');
+
+    if (oauthStatus === 'success') {
+      title.textContent = '✓ Connected';
+      title.className = 'ok';
+      detail.textContent = rawStatus === 'already_connected'
+        ? 'Your Google account is already connected. You may close this window.'
+        : `Connected as ${email || 'your Google account'}. You may close this window.`;
+    } else {
+      title.textContent = '✗ Could not connect';
+      title.className = 'err';
+      detail.textContent = message || 'Please close this window and try again.';
+    }
+
+    // Send the completion signal only once this page (and its DOM) is fully
+    // loaded — sending immediately on script execution risks racing the
+    // backend's own final write of the connection record right as the
+    // redirect lands.
+    //
+    // BroadcastChannel is the PRIMARY signal — it works even when this
+    // popup's opener relationship with the main app has been severed by the
+    // browser's Cross-Origin-Opener-Policy defaults while this page was on
+    // accounts.google.com a moment ago (a same-origin BroadcastChannel
+    // doesn't depend on window.opener at all). postMessage is kept as a
+    // secondary fallback only, for anything still relying on it.
+    window.addEventListener('load', () => {
+      try {
+        if ('BroadcastChannel' in window) {
+          const channel = new BroadcastChannel('supralotto-google-oauth');
+          channel.postMessage({ type: 'SUPRALOTTO_GOOGLE_OAUTH_COMPLETE', status: oauthStatus, email, message });
+          channel.close();
+        }
+      } catch (e) {
+        // BroadcastChannel unsupported/unavailable — postMessage fallback below still runs.
+      }
+
+      try {
+        // Security: never postMessage to "*" — only to this exact origin,
+        // and the payload never carries tokens, authorization codes, or
+        // cookies — just a status flag. window.opener may itself be
+        // cross-origin-restricted or null (same-tab-fallback case) — this
+        // is purely a secondary channel, so failures here are silent.
+        if (window.opener) {
+          window.opener.postMessage(
+            { type: 'SUPRALOTTO_GOOGLE_OAUTH_COMPLETE', status: oauthStatus, email, message },
+            window.location.origin
+          );
+        }
+      } catch (e) {
+        // opener may be cross-origin/unavailable — ignore, BroadcastChannel
+        // (primary) and the opener's focus/visibilitychange fallbacks cover it.
+      }
+
+      // Close after ~1s — this window's OWN .closed (below) is always safe
+      // to read (same-origin, it's this window itself, not the OAuth popup
+      // reading a cross-origin window's .closed, which is what triggers the
+      // COOP console error this whole flow is designed to avoid).
+      setTimeout(() => {
+        window.close();
+        setTimeout(() => {
+          if (!window.closed) {
+            detail.textContent = (oauthStatus === 'success'
+              ? 'Google Sheets connected successfully. '
+              : (message || 'Could not connect. ')) + 'You may close this window.';
+          }
+        }, 300);
+      }, 1000);
+    });
+  </script>
+</body>
+</html>

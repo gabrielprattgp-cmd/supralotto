@@ -1,0 +1,5 @@
+# DEPRECATED — not used.
+#
+# Wrangler config moved to wrangler.jsonc at the repo root (Root directory
+# for the Cloudflare build is "/", not "frontend"). See that file and
+# worker/index.js at the repo root instead. Safe to delete.

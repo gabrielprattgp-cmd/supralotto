@@ -1,0 +1,128 @@
+"""Optional Gemini-backed color suggestion for Color Games.
+
+The API key stays server-side. Gemini produces a suggestion from the saved
+history, while the caller keeps the statistical exact-combination ranker as
+the fallback and reference baseline.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import re
+import threading
+import time
+from collections import Counter, OrderedDict
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+logger = logging.getLogger("supralotto.gemini_color_picker")
+
+_CACHE_TTL_SECONDS = 300
+_CACHE_LIMIT = 128
+_cache: OrderedDict[tuple[str, str, str], tuple[float, list[str]]] = OrderedDict()
+_cache_lock = threading.Lock()
+
+
+def generate_gemini_color_pick(
+    user_id: str,
+    history: list[dict[str, Any]],
+    color_ids: tuple[str, ...],
+) -> tuple[list[str] | None, str]:
+    """Return a validated three-color Gemini suggestion and its availability."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None, "not_configured"
+
+    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", model):
+        logger.warning("Invalid GEMINI_MODEL value")
+        return None, "unavailable"
+
+    dice_rows = [
+        [str(color).strip().upper() for color in row.get("dice", [])]
+        for row in history
+        if len(row.get("dice", [])) == 3
+        and all(str(color).strip().upper() in color_ids for color in row.get("dice", []))
+    ]
+    if not dice_rows:
+        return None, "unavailable"
+
+    color_counts = Counter(color for row in dice_rows for color in row)
+    prompt_data = {
+        "color_ids": list(color_ids),
+        "round_count": len(dice_rows),
+        "all_history_color_counts": dict(color_counts),
+        "latest_100_rounds_oldest_to_newest": dice_rows[-100:],
+    }
+    payload_fingerprint = hashlib.sha256(
+        json.dumps(prompt_data, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    cache_key = (user_id, model, payload_fingerprint)
+    now = time.monotonic()
+
+    with _cache_lock:
+        cached = _cache.get(cache_key)
+        if cached and now - cached[0] < _CACHE_TTL_SECONDS:
+            _cache.move_to_end(cache_key)
+            return list(cached[1]), "ready"
+
+    request_body = {
+        "system_instruction": {
+            "parts": [{
+                "text": (
+                    "You are an independent color-game forecaster. Analyze the supplied past draw combinations directly and choose your own approach for suggesting the next three-color combination. "
+                    "Do not copy, combine, or follow another picker's colors or a predefined hot/cold, frequency, streak, transition, or position rule. "
+                    "Past results are uncertain evidence and do not guarantee future outcomes; never claim a guaranteed hit rate or probability. "
+                    "Return exactly three distinct valid color IDs from color_ids as JSON with the key colors, and no other keys."
+                )}
+            ]
+        },
+        "contents": [{
+            "role": "user",
+            "parts": [{"text": json.dumps(prompt_data, separators=(",", ":"))}],
+        }],
+        "generationConfig": {
+            "temperature": 0.7,
+            "responseMimeType": "application/json",
+        },
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    request = Request(
+        url,
+        data=json.dumps(request_body).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST",
+    )
+
+    try:
+        with urlopen(request, timeout=12) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        text = result["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+        colors = parsed.get("colors") if isinstance(parsed, dict) else None
+        if (
+            not isinstance(colors, list)
+            or len(colors) != 3
+            or any(not isinstance(color, str) for color in colors)
+        ):
+            logger.warning("Gemini returned a malformed color pick")
+            return None, "unavailable"
+
+        normalized = [color.strip().upper() for color in colors]
+        if len(set(normalized)) != 3 or any(color not in color_ids for color in normalized):
+            logger.warning("Gemini returned invalid or duplicate colors")
+            return None, "unavailable"
+
+        with _cache_lock:
+            _cache[cache_key] = (time.monotonic(), normalized)
+            _cache.move_to_end(cache_key)
+            while len(_cache) > _CACHE_LIMIT:
+                _cache.popitem(last=False)
+        return normalized, "ready"
+    except (HTTPError, URLError, TimeoutError, OSError, KeyError, IndexError, TypeError, ValueError) as exc:
+        logger.warning("Gemini color suggestion unavailable: %s", type(exc).__name__)
+        return None, "unavailable"

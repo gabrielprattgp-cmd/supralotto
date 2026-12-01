@@ -1,0 +1,2471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SupraLotto — Admin Dashboard</title>
+  <!-- Sets window.SUPRALOTTO_API_BASE — points this static page at the Flask
+       backend (localhost while developing, your Render/Railway URL in production).
+       Must live in the SAME folder as this file. See DEPLOYMENT.md. -->
+  <script src="./config.js"></script>
+  <style>
+    :root{
+      --blue:#0038A8;--blue2:#002d87;
+      --yellow:#FCD116;--yellow2:#e0b800;
+      --red:#CE1126;--red2:#a50d1e;
+      --dark:#07101e;--dark2:#0d1b2e;
+      --surface:#112240;--surface2:#1a3255;
+      --border:rgba(0,56,168,.35);--border2:rgba(0,56,168,.6);
+      --text:#f0f4ff;--text2:#8ba3c7;--text3:#4d6b92;
+      --radius:10px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--dark);color:var(--text);min-height:100vh}
+
+    /* ── LOGIN ─────────────────────────────── */
+    #loginScreen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,var(--dark) 0%,var(--dark2) 100%);padding:20px}
+    .login-box{background:var(--surface);border:2px solid var(--blue);border-radius:16px;padding:32px 28px;width:100%;max-width:380px;text-align:center}
+    .login-icon{font-size:52px;margin-bottom:16px}
+    .login-title{font-size:22px;font-weight:900;color:var(--text);letter-spacing:.04em;margin-bottom:4px}
+    .login-title span{color:var(--yellow)}
+    .login-sub{font-size:12px;color:var(--text3);margin-bottom:28px}
+    .form-group{text-align:left;margin-bottom:14px}
+    .form-label{display:block;font-size:10px;font-weight:700;color:var(--yellow);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+    .form-input{width:100%;padding:12px 14px;background:var(--dark2);border:1.5px solid var(--border2);border-radius:8px;color:var(--text);font-size:13px;outline:none;transition:border .2s}
+    .form-input:focus{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(252,209,22,.15)}
+    .login-btn{width:100%;padding:13px;background:linear-gradient(90deg,var(--blue),var(--red));color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:800;cursor:pointer;margin-top:4px;letter-spacing:.04em;transition:opacity .2s}
+    .login-btn:hover{opacity:.92}
+    .login-error{margin-top:12px;font-size:12px;color:var(--red);min-height:16px;font-weight:600}
+    .login-hint{margin-top:20px;padding:12px;background:rgba(0,56,168,.12);border:1px solid var(--border);border-radius:8px;font-size:11px;color:var(--text3);line-height:1.6}
+    .login-hint strong{color:var(--text2)}
+
+    /* ── DASHBOARD LAYOUT ──────────────────── */
+    #dashboard{display:none;min-height:100vh}
+    .dash-layout{display:flex;min-height:100vh}
+
+    /* Sidebar */
+    .sidebar{width:260px;flex-shrink:0;background:linear-gradient(180deg,var(--blue) 0%,var(--dark) 100%);border-right:2px solid var(--yellow);display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;overflow-y:auto;z-index:10}
+    .sidebar-header{padding:22px 20px 16px;border-bottom:1px solid rgba(255,255,255,.12)}
+    .sidebar-logo{font-size:20px;font-weight:900;color:#fff;letter-spacing:.06em}
+    .sidebar-logo span{color:var(--yellow)}
+    .sidebar-tagline{font-size:10px;color:rgba(255,255,255,.6);margin-top:3px;text-transform:uppercase;letter-spacing:.08em}
+    .sidebar-admin-info{font-size:11px;color:rgba(255,255,255,.5);margin-top:6px}
+    .sidebar-nav{padding:14px 10px;flex:1}
+    .nav-section{font-size:9px;font-weight:700;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.1em;padding:8px 10px 4px;margin-top:8px}
+    .nav-link{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;color:rgba(255,255,255,.75);border-left:3px solid transparent;transition:all .2s;margin-bottom:2px}
+    .nav-link:hover{background:rgba(255,255,255,.1);color:#fff}
+    .nav-link.active{background:var(--yellow);color:var(--dark);border-left-color:var(--yellow);font-weight:800}
+    .nav-link .icon{font-size:16px;width:20px;text-align:center;flex-shrink:0}
+    .sidebar-footer{padding:14px 10px;border-top:1px solid rgba(255,255,255,.12)}
+
+    /* Main content */
+    .main{margin-left:260px;padding:24px;flex:1}
+    .main-header{margin-bottom:24px;display:flex;align-items:center;justify-content:space-between}
+    .page-title{font-size:22px;font-weight:900;color:var(--text)}
+    .page-sub{font-size:12px;color:var(--text3);margin-top:2px}
+    .header-right{display:flex;align-items:center;gap:12px}
+    .admin-tag{background:var(--yellow);color:var(--dark);font-size:11px;font-weight:800;padding:4px 12px;border-radius:20px;letter-spacing:.04em}
+
+    /* Panels */
+    .panel{display:none}
+    .panel.active{display:block}
+
+    /* Stat cards */
+    .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+    .stat-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:18px;text-align:center;transition:border .2s}
+    .stat-card:hover{border-color:var(--blue)}
+    .stat-val{font-size:30px;font-weight:900;color:var(--yellow);line-height:1}
+    .stat-label{font-size:11px;color:var(--text3);margin-top:6px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+    .stat-change{font-size:10px;color:#2ecc71;margin-top:4px}
+
+    /* Cards */
+    .card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+    .card-title{font-size:13px;font-weight:800;color:var(--yellow);text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+
+    /* Status dots */
+    .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+    .dot-green{background:#2ecc71}
+    .dot-yellow{background:var(--yellow)}
+    .dot-red{background:var(--red)}
+
+    /* Tables */
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    thead th{background:linear-gradient(90deg,var(--blue),var(--blue2));padding:12px 14px;text-align:left;color:var(--yellow);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+    thead th:first-child{border-radius:8px 0 0 0}
+    thead th:last-child{border-radius:0 8px 0 0}
+    tbody td{padding:12px 14px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12px;color:var(--text2)}
+    tbody tr:hover td{background:var(--surface2)}
+    tbody tr:last-child td{border-bottom:none}
+
+    /* Buttons */
+    .btn{padding:9px 16px;border-radius:7px;border:none;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:.03em}
+    .btn-primary{background:linear-gradient(90deg,var(--blue),var(--red));color:#fff}
+    .btn-primary:hover{opacity:.9;transform:translateY(-1px)}
+    .btn-yellow{background:var(--yellow);color:var(--dark)}
+    .btn-yellow:hover{background:var(--yellow2)}
+    .btn-danger{background:var(--red);color:#fff}
+    .btn-danger:hover{background:var(--red2)}
+    .btn-outline{background:transparent;border:1.5px solid var(--border2);color:var(--text2)}
+    .btn-outline:hover{border-color:var(--yellow);color:var(--yellow)}
+    .btn-sm{padding:6px 12px;font-size:11px}
+
+    /* Badges */
+    .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:800;letter-spacing:.04em}
+    .badge-green{background:rgba(46,204,113,.18);color:#2ecc71}
+    .badge-yellow{background:rgba(252,209,22,.18);color:var(--yellow)}
+    .badge-red{background:rgba(206,17,38,.18);color:var(--red)}
+    .badge-blue{background:rgba(0,56,168,.3);color:#7ab3ff}
+
+    /* Forms */
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .form-group-d{margin-bottom:14px}
+    .form-label-d{display:block;font-size:10px;font-weight:700;color:var(--yellow);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+    .form-input-d{width:100%;padding:10px 12px;background:var(--dark2);border:1.5px solid var(--border);border-radius:7px;color:var(--text);font-size:13px;outline:none}
+    .form-input-d:focus{border-color:var(--yellow)}
+    select.form-input-d option{background:var(--dark2)}
+
+    /* Chart bar */
+    .mini-chart{display:flex;align-items:flex-end;gap:4px;height:80px;padding:0 4px}
+    .bar{flex:1;border-radius:4px 4px 0 0;min-width:8px;transition:height .3s}
+    .bar-blue{background:linear-gradient(0deg,var(--blue),#4f9cf9)}
+    .bar-yellow{background:linear-gradient(0deg,var(--yellow2),var(--yellow))}
+
+    /* System status row */
+    .status-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
+    .status-row:last-child{border-bottom:none}
+
+    /* Permission badges */
+    .perm-support{background:rgba(0,56,168,.2);color:#7ab3ff}
+    .perm-moderator{background:rgba(252,209,22,.18);color:var(--yellow)}
+    .perm-analyst{background:rgba(46,204,113,.15);color:#2ecc71}
+    .perm-admin{background:rgba(206,17,38,.18);color:#ff7a8a}
+
+    /* Log rows */
+    .log-row{padding:8px 12px;border-bottom:1px solid var(--border);font-size:12px;font-family:monospace;color:var(--text2);display:flex;gap:12px}
+    .log-row:last-child{border-bottom:none}
+    .log-ts{color:var(--text3);flex-shrink:0;font-size:11px}
+    .log-action{color:var(--text)}
+
+    /* Alerts */
+    .alert{padding:12px 14px;border-radius:8px;font-size:12px;font-weight:600;margin-bottom:14px}
+    .alert-success{background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.3);color:#2ecc71}
+    .alert-info{background:rgba(0,56,168,.15);border:1px solid var(--border);color:var(--text2)}
+
+    /* Responsive */
+    @media(max-width:900px){
+      .sidebar{width:220px}
+      .main{margin-left:220px;padding:16px}
+      .stat-grid{grid-template-columns:repeat(2,1fr)}
+    }
+    @media(max-width:640px){
+      .sidebar{display:none}
+      .main{margin-left:0}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════
+     LOGIN SCREEN
+═══════════════════════════════════ -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-icon">🔐</div>
+    <div class="login-title"><span>Supra</span>Lotto Admin</div>
+    <div class="login-sub">Operations &amp; Control Dashboard · Secured Access</div>
+
+    <div class="form-group">
+      <label class="form-label">Admin ID</label>
+      <input type="text" id="loginId" class="form-input" placeholder="Enter Admin ID" autocomplete="off"
+        onkeydown="if(event.key==='Enter')document.getElementById('loginPass').focus()">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input type="password" id="loginPass" class="form-input" placeholder="Enter Password"
+        onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" onclick="doLogin()">🔓 Login</button>
+    <div class="login-error" id="loginError"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     DASHBOARD
+═══════════════════════════════════ -->
+<div id="dashboard">
+  <div class="dash-layout">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo"><span>Supra</span>Lotto</div>
+        <div class="sidebar-tagline">Admin Dashboard</div>
+        <div class="sidebar-admin-info" id="sidebarAdminInfo">Logged in as ADMIN001</div>
+      </div>
+
+      <div class="sidebar-nav">
+        <div class="nav-section">Overview</div>
+        <div class="nav-link active" onclick="switchPanel('dashboard',this)">
+          <span class="icon">📊</span> Dashboard
+        </div>
+
+        <div class="nav-section">Management</div>
+        <div class="nav-link" onclick="switchPanel('users',this)">
+          <span class="icon">👥</span> Users
+        </div>
+        <div class="nav-link" onclick="switchPanel('staff',this)">
+          <span class="icon">👔</span> Staff
+        </div>
+        <div class="nav-link" onclick="switchPanel('winners',this)">
+          <span class="icon">🏆</span> Winners
+        </div>
+
+        <div class="nav-section">Excel Results Storage</div>
+        <div class="nav-link" onclick="switchPanel('lottoResults',this)">
+          <span class="icon">🎱</span> Lotto Results
+        </div>
+        <div class="nav-link" onclick="switchPanel('colorResults',this)">
+          <span class="icon">🎨</span> Color Games Results
+        </div>
+        <div class="nav-link" onclick="switchPanel('predictionHistory',this)">
+          <span class="icon">🔮</span> Prediction History
+        </div>
+        <div class="nav-link" onclick="switchPanel('legacyImport',this)">
+          <span class="icon">📥</span> Legacy Import
+        </div>
+        <div class="nav-link" onclick="switchPanel('excelBackups',this)">
+          <span class="icon">🗄️</span> Excel Backups
+        </div>
+        <div class="nav-link" onclick="switchPanel('exportDownload',this)">
+          <span class="icon">⬇️</span> Export &amp; Download
+        </div>
+
+        <div class="nav-section">AI Memory &amp; Pattern Intelligence</div>
+        <div class="nav-link" onclick="switchPanel('aiMemory',this)">
+          <span class="icon">🧠</span> AI Memory &amp; Patterns
+        </div>
+
+        <div class="nav-section">Storage and Google Sheets</div>
+        <div class="nav-link" onclick="switchPanel('storageGoogle',this)">
+          <span class="icon">☁️</span> Storage &amp; Google Sheets
+        </div>
+        <div class="nav-link" onclick="switchPanel('migrationAudit',this)">
+          <span class="icon">🔍</span> Google Data Migration Audit
+        </div>
+
+        <div class="nav-section">Games & System</div>
+        <div class="nav-link" onclick="switchPanel('games',this)">
+          <span class="icon">🎮</span> Game Settings
+        </div>
+        <div class="nav-link" onclick="switchPanel('analytics',this)">
+          <span class="icon">📈</span> Analytics
+        </div>
+
+        <div class="nav-section">Communications</div>
+        <div class="nav-link" onclick="switchPanel('support',this)">
+          <span class="icon">💬</span> Support Tickets
+        </div>
+        <div class="nav-link" onclick="switchPanel('suggestions',this)">
+          <span class="icon">💡</span> Suggestions
+        </div>
+
+        <div class="nav-section">Security</div>
+        <div class="nav-link" onclick="switchPanel('logs',this)">
+          <span class="icon">📋</span> Audit Logs
+        </div>
+        <div class="nav-link" onclick="switchPanel('security',this)">
+          <span class="icon">🛡️</span> Security
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="nav-link" onclick="doLogout()" style="color:rgba(255,255,255,.5)">
+          <span class="icon">🚪</span> Logout
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main">
+
+      <!-- ── DASHBOARD ──────────────────────── -->
+      <div id="panel-dashboard" class="panel active">
+        <div class="main-header">
+          <div>
+            <div class="page-title">Dashboard</div>
+            <div class="page-sub">System overview — <span id="dashTimestamp"></span></div>
+          </div>
+          <div class="header-right">
+            <span class="admin-tag">SUPER ADMIN</span>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-val">2,847</div>
+            <div class="stat-label">Total Users</div>
+            <div class="stat-change">↑ +42 this week</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">342</div>
+            <div class="stat-label">Active Today</div>
+            <div class="stat-change">↑ +18 vs yesterday</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">8,234</div>
+            <div class="stat-label">Total Wins</div>
+            <div class="stat-change">↑ +127 this week</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">23</div>
+            <div class="stat-label">Open Tickets</div>
+            <div class="stat-change" style="color:var(--yellow)">5 awaiting reply</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="card">
+            <div class="card-title">⚡ System Status</div>
+            <div class="status-row">
+              <span><span class="dot dot-green"></span>API Servers</span>
+              <span class="badge badge-green">ONLINE</span>
+            </div>
+            <div class="status-row">
+              <span><span class="dot dot-green"></span>Database</span>
+              <span class="badge badge-green">CONNECTED</span>
+            </div>
+            <div class="status-row">
+              <span><span class="dot dot-green"></span>Storage</span>
+              <span class="badge badge-green">92% FREE</span>
+            </div>
+            <div class="status-row">
+              <span><span class="dot dot-yellow"></span>AI Engine</span>
+              <span class="badge badge-yellow">LEARNING</span>
+            </div>
+            <div class="status-row">
+              <span><span class="dot dot-green"></span>Support Chat</span>
+              <span class="badge badge-green">ONLINE</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">📊 Daily Active Users (7 days)</div>
+            <div class="mini-chart" id="miniChart"></div>
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:6px;padding:0 4px">
+              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🕐 Recent Activity</div>
+          <div class="log-row"><span class="log-ts">14:32:15</span><span class="log-action">User SwiftPlayer42 registered</span></div>
+          <div class="log-row"><span class="log-ts">14:28:47</span><span class="log-action">Color game triple win recorded — P***xy</span></div>
+          <div class="log-row"><span class="log-ts">14:15:22</span><span class="log-action">PCSO 6/55 result logged — 5/6 match detected</span></div>
+          <div class="log-row"><span class="log-ts">14:02:11</span><span class="log-action">Suggestion submitted: "Add dark mode option"</span></div>
+          <div class="log-row"><span class="log-ts">13:58:33</span><span class="log-action">Support ticket #TKT023 opened by LuckyWinner85</span></div>
+        </div>
+      </div>
+
+      <!-- ── USERS ──────────────────────────── -->
+      <div id="panel-users" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">User Management</div><div class="page-sub">Search, view and manage all registered users</div></div>
+          <button class="btn btn-primary" onclick="showAlert('Export coming soon')">⬇ Export CSV</button>
+        </div>
+        <div class="card">
+          <div style="display:flex;gap:10px;margin-bottom:16px">
+            <input type="text" placeholder="Search by username or ID..." class="form-input-d" style="flex:1">
+            <select class="form-input-d" style="width:160px">
+              <option>All Status</option>
+              <option>Active</option>
+              <option>Idle</option>
+              <option>Banned</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Username</th><th>User ID</th><th>Joined</th><th>Games</th><th>Wins</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td><strong>SwiftPlayer42</strong></td><td style="font-family:monospace">ABC123XYZ</td><td>Jun 10, 2026</td><td>47</td><td>8</td><td><span class="badge badge-green">Active</span></td><td><button class="btn btn-outline btn-sm">View</button></td></tr>
+                <tr><td>2</td><td><strong>LuckyWinner85</strong></td><td style="font-family:monospace">DEF456UVW</td><td>Jun 9, 2026</td><td>32</td><td>5</td><td><span class="badge badge-green">Active</span></td><td><button class="btn btn-outline btn-sm">View</button></td></tr>
+                <tr><td>3</td><td><strong>PlayerLucky42</strong></td><td style="font-family:monospace">GHI789RST</td><td>Jun 8, 2026</td><td>56</td><td>12</td><td><span class="badge badge-yellow">Idle</span></td><td><button class="btn btn-outline btn-sm">View</button></td></tr>
+                <tr><td>4</td><td><strong>BrightWinner99</strong></td><td style="font-family:monospace">JKL012OPQ</td><td>Jun 7, 2026</td><td>21</td><td>3</td><td><span class="badge badge-green">Active</span></td><td><button class="btn btn-outline btn-sm">View</button></td></tr>
+                <tr><td>5</td><td><strong>QuickChaser07</strong></td><td style="font-family:monospace">MNO345LMN</td><td>Jun 6, 2026</td><td>88</td><td>19</td><td><span class="badge badge-red">Idle</span></td><td><button class="btn btn-outline btn-sm">View</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── STAFF ──────────────────────────── -->
+      <div id="panel-staff" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Staff Management</div><div class="page-sub">Create and manage staff accounts with permission levels</div></div>
+          <button class="btn btn-primary" onclick="toggleStaffForm()">+ Add Staff</button>
+        </div>
+
+        <div class="card" id="staffFormCard" style="display:none">
+          <div class="card-title">➕ New Staff Account</div>
+          <div class="form-row">
+            <div class="form-group-d">
+              <label class="form-label-d">Full Name</label>
+              <input type="text" id="sf_name" class="form-input-d" placeholder="e.g. Maria Santos">
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">Username</label>
+              <input type="text" id="sf_user" class="form-input-d" placeholder="e.g. maria.support">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d">
+              <label class="form-label-d">Password</label>
+              <input type="password" id="sf_pass" class="form-input-d" placeholder="Strong password">
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">Permission Level</label>
+              <select id="sf_level" class="form-input-d">
+                <option value="">— Select —</option>
+                <option value="support">Support · Help Desk Only</option>
+                <option value="moderator">Moderator · Manage Users</option>
+                <option value="analyst">Analyst · View Analytics</option>
+                <option value="admin">Admin · Full Access</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" onclick="saveStaff()">✓ Create Account</button>
+            <button class="btn btn-outline" onclick="toggleStaffForm()">Cancel</button>
+          </div>
+          <div class="alert alert-success" id="staffSuccess" style="display:none;margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">👔 Current Staff</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>Username</th><th>Permission</th><th>Created</th><th>Last Login</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="staffTableBody">
+                <tr>
+                  <td><strong>Maria Santos</strong></td><td style="font-family:monospace">maria.support</td>
+                  <td><span class="badge perm-support badge">Support</span></td>
+                  <td>Jun 1, 2026</td><td>Today 09:12</td>
+                  <td><span class="badge badge-green">Active</span></td>
+                  <td><button class="btn btn-danger btn-sm" onclick="showAlert('Deactivate account?')">Deactivate</button></td>
+                </tr>
+                <tr>
+                  <td><strong>Juan Dela Cruz</strong></td><td style="font-family:monospace">juan.mod</td>
+                  <td><span class="badge perm-moderator badge">Moderator</span></td>
+                  <td>Jun 3, 2026</td><td>Yesterday</td>
+                  <td><span class="badge badge-green">Active</span></td>
+                  <td><button class="btn btn-danger btn-sm" onclick="showAlert('Deactivate account?')">Deactivate</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔑 Permission Levels</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px">
+            <div style="padding:12px;background:var(--surface2);border-radius:8px;border-left:3px solid #7ab3ff"><strong style="color:#7ab3ff">Support</strong><br><span style="color:var(--text3)">View & respond to support tickets only</span></div>
+            <div style="padding:12px;background:var(--surface2);border-radius:8px;border-left:3px solid var(--yellow)"><strong style="color:var(--yellow)">Moderator</strong><br><span style="color:var(--text3)">Manage users + support tickets</span></div>
+            <div style="padding:12px;background:var(--surface2);border-radius:8px;border-left:3px solid #2ecc71"><strong style="color:#2ecc71">Analyst</strong><br><span style="color:var(--text3)">View all analytics & reports only</span></div>
+            <div style="padding:12px;background:var(--surface2);border-radius:8px;border-left:3px solid #ff7a8a"><strong style="color:#ff7a8a">Admin</strong><br><span style="color:var(--text3)">Full access to all panels</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── WINNERS ─────────────────────────── -->
+      <div id="panel-winners" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Winners Board</div><div class="page-sub">All recorded wins — color games & lotto</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🎲 Color Game — Triple Wins</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Username</th><th>Match Type</th><th>Colors</th><th>Date</th><th>Exact Time</th></tr></thead>
+              <tbody>
+                <tr><td>P***xy</td><td><span class="badge badge-yellow">TRIPLE 10×</span></td><td>🔴 🔴 🔴</td><td>Jun 12, 2026</td><td style="font-family:monospace">14:32:47</td></tr>
+                <tr><td>L***42</td><td><span class="badge badge-yellow">TRIPLE 10×</span></td><td>🔵 🔵 🔵</td><td>Jun 12, 2026</td><td style="font-family:monospace">10:15:22</td></tr>
+                <tr><td>B***99</td><td><span class="badge badge-blue">DOUBLE 3×</span></td><td>🟢 🟢 🟡</td><td>Jun 11, 2026</td><td style="font-family:monospace">19:44:08</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">🎱 Lotto — Full Matches</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Username</th><th>Game</th><th>Match</th><th>Picked Numbers</th><th>Date</th><th>Exact Time</th></tr></thead>
+              <tbody>
+                <tr><td>S***07</td><td><span style="color:var(--yellow);font-weight:700">6/55</span></td><td><span class="badge badge-green">6/6</span></td><td style="font-family:monospace;font-size:11px">12 23 34 45 56 07</td><td>Jun 12, 2026</td><td style="font-family:monospace">21:05:13</td></tr>
+                <tr><td>Q***85</td><td><span style="color:var(--yellow);font-weight:700">6/45</span></td><td><span class="badge badge-yellow">5/6</span></td><td style="font-family:monospace;font-size:11px">08 15 22 31 40 44</td><td>Jun 11, 2026</td><td style="font-family:monospace">09:00:07</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── LOTTO RESULTS (Excel-backed) ─────────────── -->
+      <div id="panel-lottoResults" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Lotto Results</div><div class="page-sub">Stored in storage/lotto_results.xlsx — separate from Color Games</div></div>
+          <div class="header-right"><span class="badge badge-blue" id="lottoApiStatus">checking API…</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">➕ Add Lotto Result</div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Game Name</label>
+              <select class="form-input-d" id="lr_game">
+                <option>6-42</option><option>6-45</option><option>6-49</option><option>6-55</option><option>6-58</option>
+                <option>2D Lotto</option><option>3D Lotto</option><option>4D Lotto</option><option>6D Lotto</option>
+                <option>Grand Lotto</option><option>Ultra Lotto</option><option>Super Lotto</option><option>Mega Lotto</option>
+              </select>
+            </div>
+            <div class="form-group-d"><label class="form-label-d">Draw Date (YYYY-MM-DD)</label><input class="form-input-d" id="lr_date" placeholder="2026-07-14"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Draw Time (HH:MM AM/PM)</label><input class="form-input-d" id="lr_time" placeholder="09:00 PM"></div>
+            <div class="form-group-d"><label class="form-label-d">Winning Combination</label><input class="form-input-d" id="lr_combo" placeholder="e.g. 05-12-23-34-45-56"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Jackpot Prize</label><input class="form-input-d" id="lr_jackpot" placeholder="₱25,000,000"></div>
+            <div class="form-group-d"><label class="form-label-d">Number of Winners</label><input class="form-input-d" id="lr_winners" type="number" value="0"></div>
+          </div>
+          <div class="form-group-d"><label class="form-label-d">Notes</label><input class="form-input-d" id="lr_notes" placeholder="optional"></div>
+          <button class="btn btn-primary" onclick="saveLottoResult()">💾 Save to Excel</button>
+          <div class="alert" id="lottoResultAlert" style="display:none;margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔍 Search / Filter</div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Game</label>
+              <select class="form-input-d" id="lr_f_game"><option value="">All Games</option>
+                <option>6-42</option><option>6-45</option><option>6-49</option><option>6-55</option><option>6-58</option>
+                <option>2D Lotto</option><option>3D Lotto</option><option>4D Lotto</option><option>6D Lotto</option>
+                <option>Grand Lotto</option><option>Ultra Lotto</option><option>Super Lotto</option><option>Mega Lotto</option>
+              </select>
+            </div>
+            <div class="form-group-d"><label class="form-label-d">Start Date</label><input class="form-input-d" id="lr_f_start" placeholder="YYYY-MM-DD"></div>
+          </div>
+          <div class="form-group-d"><label class="form-label-d">End Date</label><input class="form-input-d" id="lr_f_end" placeholder="YYYY-MM-DD"></div>
+          <button class="btn btn-outline" onclick="loadLottoResults()">🔄 Refresh / Filter</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Lotto Results (newest first)</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Record ID</th><th>Game</th><th>Draw Date</th><th>Draw Time</th><th>Combination</th><th>Jackpot</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="lottoResultsBody"><tr><td colspan="8" style="text-align:center;color:var(--text3)">Click "Refresh / Filter" to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── COLOR GAMES RESULTS (Excel-backed) ─────────────── -->
+      <div id="panel-colorResults" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Color Games Results</div><div class="page-sub">Stored in storage/color_games_results.xlsx — separate from Lotto</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">➕ Add Color Game Result</div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Platform</label><input class="form-input-d" id="cr_platform" placeholder="e.g. STL, PCSO Color Game"></div>
+            <div class="form-group-d"><label class="form-label-d">Game Name</label><input class="form-input-d" id="cr_game" placeholder="e.g. Color Game"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Round ID</label><input class="form-input-d" id="cr_round" placeholder="unique round id"></div>
+            <div class="form-group-d"><label class="form-label-d">Result Sheet</label>
+              <select class="form-input-d" id="cr_sheet">
+                <option>Color Game Results</option><option>Big Small Results</option><option>Odd Even Results</option><option>Number Results</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Result Date</label><input class="form-input-d" id="cr_date" placeholder="YYYY-MM-DD"></div>
+            <div class="form-group-d"><label class="form-label-d">Result Time</label><input class="form-input-d" id="cr_time" placeholder="HH:MM AM/PM"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Winning Color</label><input class="form-input-d" id="cr_color" placeholder="Red / Blue / Green…"></div>
+            <div class="form-group-d"><label class="form-label-d">Winning Number</label><input class="form-input-d" id="cr_number" placeholder="e.g. 7"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Big or Small</label><input class="form-input-d" id="cr_bigsmall" placeholder="Big / Small"></div>
+            <div class="form-group-d"><label class="form-label-d">Odd or Even</label><input class="form-input-d" id="cr_oddeven" placeholder="Odd / Even"></div>
+          </div>
+          <button class="btn btn-primary" onclick="saveColorResult()">💾 Save to Excel</button>
+          <div class="alert" id="colorResultAlert" style="display:none;margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔍 Search / Filter</div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Platform</label><input class="form-input-d" id="cr_f_platform" placeholder="optional"></div>
+            <div class="form-group-d"><label class="form-label-d">Game</label><input class="form-input-d" id="cr_f_game" placeholder="optional"></div>
+          </div>
+          <button class="btn btn-outline" onclick="loadColorResults()">🔄 Refresh / Filter</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Color Games Results (newest first)</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Record ID</th><th>Platform</th><th>Game</th><th>Round</th><th>Date</th><th>Color</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="colorResultsBody"><tr><td colspan="8" style="text-align:center;color:var(--text3)">Click "Refresh / Filter" to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PREDICTION HISTORY (Excel-backed) ─────────────── -->
+      <div id="panel-predictionHistory" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Prediction History</div><div class="page-sub">Historical pattern-analysis logs only — never a guarantee of winnings</div></div>
+        </div>
+        <div class="alert alert-info">ℹ️ Predictions are based on historical pattern analysis of past results. They are not gambling advice and do not guarantee any outcome.</div>
+
+        <div class="card">
+          <div class="card-title">➕ Log a Prediction</div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Platform</label><input class="form-input-d" id="pr_platform"></div>
+            <div class="form-group-d"><label class="form-label-d">Game Name</label><input class="form-input-d" id="pr_game"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Round ID</label><input class="form-input-d" id="pr_round"></div>
+            <div class="form-group-d"><label class="form-label-d">Confidence Score (%)</label><input class="form-input-d" id="pr_confidence" type="number" min="0" max="100"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Predicted Color</label><input class="form-input-d" id="pr_color"></div>
+            <div class="form-group-d"><label class="form-label-d">Predicted Number</label><input class="form-input-d" id="pr_number"></div>
+          </div>
+          <div class="form-group-d"><label class="form-label-d">Strategy Used</label><input class="form-input-d" id="pr_strategy" placeholder="e.g. frequency analysis"></div>
+          <button class="btn btn-primary" onclick="savePrediction()">💾 Save Prediction</button>
+          <div class="alert" id="predictionAlert" style="display:none;margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Prediction Log</div>
+          <button class="btn btn-outline btn-sm" onclick="loadPredictions()" style="width:auto;margin-bottom:10px">🔄 Refresh</button>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Prediction ID</th><th>Platform</th><th>Game</th><th>Round</th><th>Predicted</th><th>Confidence</th><th>Result</th></tr></thead>
+              <tbody id="predictionsBody"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Click "Refresh" to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── LEGACY IMPORT (Excel-backed) ─────────────── -->
+      <div id="panel-legacyImport" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Legacy Import</div><div class="page-sub">Import old .xlsx / .csv / .json files into storage/legacy_results.xlsx</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📥 Import File</div>
+          <div class="form-group-d"><label class="form-label-d">Legacy File (.xlsx, .csv, .json)</label><input class="form-input-d" id="li_file" type="file" accept=".xlsx,.csv,.json"></div>
+          <div class="form-group-d">
+            <label class="form-label-d"><input type="checkbox" id="li_migrate"> Also migrate recognizable rows into live Lotto/Color Games workbooks</label>
+          </div>
+          <button class="btn btn-primary" onclick="importLegacyFile()">📥 Import</button>
+          <div class="alert" id="legacyImportAlert" style="display:none;margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Migration Logs</div>
+          <button class="btn btn-outline btn-sm" onclick="loadMigrationLogs()" style="width:auto;margin-bottom:10px">🔄 Refresh</button>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Migration ID</th><th>Source File</th><th>Found</th><th>Imported</th><th>Duplicates</th><th>Errors</th><th>Status</th></tr></thead>
+              <tbody id="migrationLogsBody"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Click "Refresh" to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">⚠️ Import Errors</div>
+          <button class="btn btn-outline btn-sm" onclick="loadImportErrors()" style="width:auto;margin-bottom:10px">🔄 Refresh</button>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Error ID</th><th>Source File</th><th>Row</th><th>Error Type</th><th>Details</th><th>Status</th></tr></thead>
+              <tbody id="importErrorsBody"><tr><td colspan="6" style="text-align:center;color:var(--text3)">Click "Refresh" to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── EXCEL BACKUPS ─────────────── -->
+      <div id="panel-excelBackups" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Excel Backups</div><div class="page-sub">Timestamped copies stored in storage/backups/</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🗄️ Create Manual Backup</div>
+          <div class="form-group-d"><label class="form-label-d">Workbook</label>
+            <select class="form-input-d" id="bk_target">
+              <option value="">All 3 workbooks</option>
+              <option value="lotto_results">Lotto Results</option>
+              <option value="color_games_results">Color Games Results</option>
+              <option value="legacy_results">Legacy Results</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="createBackup()">🗄️ Backup Now</button>
+          <div class="alert" id="backupAlert" style="display:none;margin-top:12px"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">📋 Available Backups</div>
+          <button class="btn btn-outline btn-sm" onclick="loadBackups()" style="width:auto;margin-bottom:10px">🔄 Refresh</button>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Filename</th><th>Created</th><th>Size</th><th>Action</th></tr></thead>
+              <tbody id="backupsBody"><tr><td colspan="4" style="text-align:center;color:var(--text3)">Click "Refresh" to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── EXPORT & DOWNLOAD ─────────────── -->
+      <div id="panel-exportDownload" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Export &amp; Download</div><div class="page-sub">Download full workbooks or export a filtered slice</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">⬇️ Download Full Workbooks</div>
+          <button class="btn btn-outline" onclick="downloadWorkbook('lotto')">⬇️ Download lotto_results.xlsx</button><br><br>
+          <button class="btn btn-outline" onclick="downloadWorkbook('color_games')">⬇️ Download color_games_results.xlsx</button><br><br>
+          <button class="btn btn-outline" onclick="downloadWorkbook('legacy')">⬇️ Download legacy_results.xlsx</button>
+        </div>
+        <div class="card">
+          <div class="card-title">📤 Export Filtered Results</div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Type</label>
+              <select class="form-input-d" id="ex_type"><option value="lotto">Lotto</option><option value="color_games">Color Games</option></select>
+            </div>
+            <div class="form-group-d"><label class="form-label-d">Format</label>
+              <select class="form-input-d" id="ex_format"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV</option></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group-d"><label class="form-label-d">Start Date</label><input class="form-input-d" id="ex_start" placeholder="YYYY-MM-DD"></div>
+            <div class="form-group-d"><label class="form-label-d">End Date</label><input class="form-input-d" id="ex_end" placeholder="YYYY-MM-DD"></div>
+          </div>
+          <button class="btn btn-primary" onclick="exportFiltered()">📤 Export &amp; Download</button>
+        </div>
+      </div>
+
+      <!-- ── AI MEMORY & PATTERN INTELLIGENCE ─────────────── -->
+      <div id="panel-aiMemory" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">🧠 AI Memory &amp; Pattern Intelligence</div><div class="page-sub">Local SQLite memory · storage/memory/memory.db — free, offline, no cloud AI</div></div>
+        </div>
+        <div class="alert alert-info" style="border-left:3px solid var(--yellow)">
+          ⚠️ <strong>Intelligent Picks are generated from historical frequency, statistical trends, and past prediction
+          performance. Random games cannot be predicted with certainty, and no result or winning outcome is guaranteed.</strong>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
+          <button class="btn btn-outline btn-sm" onclick="amTab('overview')">Overview</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('lottoAnalytics')">Lotto Analytics</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('colorAnalytics')">Color Analytics</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('picks')">Intelligent Picks</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('predictions')">Prediction History</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('strategy')">Strategy Performance</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('learning')">Learning Logs</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('models')">Model Versions</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('backup')">Memory Backup / Rebuild</button>
+          <button class="btn btn-outline btn-sm" onclick="amTab('quality')">Data Quality</button>
+        </div>
+
+        <!-- OVERVIEW -->
+        <div class="am-tab" id="am-overview">
+          <button class="btn btn-primary btn-sm" style="width:auto" onclick="memSyncAndRefreshOverview()">🔄 Sync Excel → Memory &amp; Refresh</button>
+          <div class="stat-grid" style="margin-top:14px">
+            <div class="stat-card"><div class="stat-val" id="am_ov_lotto">—</div><div class="stat-label">Lotto Records Analyzed</div></div>
+            <div class="stat-card"><div class="stat-val" id="am_ov_color">—</div><div class="stat-label">Color Game Records Analyzed</div></div>
+            <div class="stat-card"><div class="stat-val" id="am_ov_evaluated">—</div><div class="stat-label">Predictions Evaluated</div></div>
+            <div class="stat-card"><div class="stat-val" id="am_ov_pending">—</div><div class="stat-label">Pending Predictions</div></div>
+          </div>
+          <div class="card">
+            <div class="card-title">📊 Status</div>
+            <div class="stat-row"><span class="stat-label">Last memory update</span><span class="stat-val" id="am_ov_lastsync">—</span></div>
+            <div class="stat-row"><span class="stat-label">Current model version</span><span class="stat-val" id="am_ov_model">—</span></div>
+            <div class="stat-row"><span class="stat-label">Database size</span><span class="stat-val" id="am_ov_dbsize">—</span></div>
+            <div class="stat-row"><span class="stat-label">Data quality warnings</span><span class="stat-val" id="am_ov_quality">—</span></div>
+          </div>
+          <div class="card">
+            <div class="card-title">🏆 Best / Weakest Strategies</div>
+            <div id="am_ov_best" style="margin-bottom:10px"></div>
+            <div id="am_ov_worst"></div>
+          </div>
+        </div>
+
+        <!-- LOTTO ANALYTICS -->
+        <div class="am-tab" id="am-lottoAnalytics" style="display:none">
+          <div class="card">
+            <div class="form-row">
+              <div class="form-group-d"><label class="form-label-d">Game</label>
+                <select class="form-input-d" id="am_l_game">
+                  <option>6-42</option><option>6-45</option><option>6-49</option><option>6-55</option><option>6-58</option>
+                  <option>Grand Lotto</option><option>Ultra Lotto</option><option>Super Lotto</option><option>Mega Lotto</option>
+                  <option>2D Lotto</option><option>3D Lotto</option><option>4D Lotto</option><option>6D Lotto</option>
+                </select>
+              </div>
+              <div class="form-group-d" style="display:flex;align-items:flex-end;gap:8px">
+                <button class="btn btn-outline btn-sm" onclick="rebuildLottoStats()">🔄 Rebuild Stats</button>
+                <button class="btn btn-primary btn-sm" onclick="loadLottoAnalytics()">📊 Load Analytics</button>
+              </div>
+            </div>
+          </div>
+          <div class="card"><div class="card-title">🔥 Hot Numbers</div><div id="am_l_hot" class="balls-like"></div></div>
+          <div class="card"><div class="card-title">❄️ Cold Numbers</div><div id="am_l_cold" class="balls-like"></div></div>
+          <div class="card"><div class="card-title">⏳ Overdue Numbers</div><div id="am_l_overdue" class="balls-like"></div></div>
+          <div class="card"><div class="card-title">📐 Pattern Categories</div><div id="am_l_patterns"></div></div>
+        </div>
+
+        <!-- COLOR ANALYTICS -->
+        <div class="am-tab" id="am-colorAnalytics" style="display:none">
+          <div class="card">
+            <div class="form-row">
+              <div class="form-group-d"><label class="form-label-d">Platform</label><input class="form-input-d" id="am_c_platform"></div>
+              <div class="form-group-d"><label class="form-label-d">Game Name</label><input class="form-input-d" id="am_c_game"></div>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="rebuildColorStats()">🔄 Rebuild Stats</button>
+            <button class="btn btn-primary btn-sm" onclick="loadColorAnalytics()">📊 Load Analytics</button>
+          </div>
+          <div class="card"><div class="card-title">🎨 Color Frequency</div><div id="am_c_freq"></div></div>
+          <div class="card"><div class="card-title">🔁 Current Streak</div><div id="am_c_streak"></div></div>
+          <div class="card"><div class="card-title">➡️ Sequence Transitions</div><div id="am_c_seq"></div></div>
+        </div>
+
+        <!-- INTELLIGENT PICKS -->
+        <div class="am-tab" id="am-picks" style="display:none">
+          <div class="card">
+            <div class="card-title">🎱 Generate Lotto Pick</div>
+            <div class="form-row">
+              <div class="form-group-d"><label class="form-label-d">Game</label>
+                <select class="form-input-d" id="am_pk_lgame">
+                  <option>6-42</option><option>6-45</option><option>6-49</option><option>6-55</option><option>6-58</option>
+                  <option>Grand Lotto</option><option>Ultra Lotto</option><option>Super Lotto</option><option>Mega Lotto</option>
+                </select>
+              </div>
+              <div class="form-group-d"><label class="form-label-d">Mode</label>
+                <select class="form-input-d" id="am_pk_lmode"><option>Balanced</option><option>Conservative</option><option>Experimental</option></select>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="generateLottoPick()">🎯 Generate Intelligent Pick</button>
+            <div id="am_pk_lresult" style="margin-top:12px"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">🎨 Generate Color Game Pick</div>
+            <div class="form-row">
+              <div class="form-group-d"><label class="form-label-d">Platform</label><input class="form-input-d" id="am_pk_cplatform"></div>
+              <div class="form-group-d"><label class="form-label-d">Game Name</label><input class="form-input-d" id="am_pk_cgame"></div>
+            </div>
+            <div class="form-group-d"><label class="form-label-d">Mode</label>
+              <select class="form-input-d" id="am_pk_cmode"><option>Balanced</option><option>Conservative</option><option>Experimental</option></select>
+            </div>
+            <button class="btn btn-primary" onclick="generateColorPick()">🎯 Generate Intelligent Pick</button>
+            <div id="am_pk_cresult" style="margin-top:12px"></div>
+          </div>
+        </div>
+
+        <!-- PREDICTION HISTORY -->
+        <div class="am-tab" id="am-predictions" style="display:none">
+          <button class="btn btn-primary btn-sm" style="width:auto" onclick="evaluatePendingPredictions()">✅ Evaluate Pending Predictions</button>
+          <button class="btn btn-outline btn-sm" style="width:auto" onclick="loadMemoryPredictions()">🔄 Refresh</button>
+          <div class="table-wrap" style="margin-top:12px">
+            <table>
+              <thead><tr><th>Prediction ID</th><th>Type</th><th>Game</th><th>Strategy</th><th>Confidence</th><th>Status</th><th>Match</th></tr></thead>
+              <tbody id="am_predBody"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Click Refresh to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- STRATEGY PERFORMANCE -->
+        <div class="am-tab" id="am-strategy" style="display:none">
+          <button class="btn btn-outline btn-sm" style="width:auto" onclick="loadStrategyPerformance()">🔄 Refresh</button>
+          <div class="table-wrap" style="margin-top:12px">
+            <table>
+              <thead><tr><th>Strategy</th><th>Category</th><th>Total</th><th>Accuracy</th><th>Rolling-10</th><th>Score</th><th>Reliability</th></tr></thead>
+              <tbody id="am_stratBody"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Click Refresh to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- LEARNING LOGS -->
+        <div class="am-tab" id="am-learning" style="display:none">
+          <button class="btn btn-outline btn-sm" style="width:auto" onclick="loadLearningLogs()">🔄 Refresh</button>
+          <div id="am_learningLogs" style="margin-top:12px;max-height:500px;overflow-y:auto"></div>
+        </div>
+
+        <!-- MODEL VERSIONS -->
+        <div class="am-tab" id="am-models" style="display:none">
+          <button class="btn btn-outline btn-sm" style="width:auto" onclick="loadModelVersions()">🔄 Refresh</button>
+          <div class="table-wrap" style="margin-top:12px">
+            <table>
+              <thead><tr><th>Engine</th><th>Version</th><th>Records Analyzed</th><th>Created</th><th>Status</th></tr></thead>
+              <tbody id="am_modelBody"><tr><td colspan="5" style="text-align:center;color:var(--text3)">Click Refresh to load</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MEMORY BACKUP / REBUILD -->
+        <div class="am-tab" id="am-backup" style="display:none">
+          <div class="card">
+            <div class="card-title">🗄️ Memory Backup</div>
+            <button class="btn btn-primary btn-sm" style="width:auto" onclick="createMemoryBackup()">🗄️ Backup Memory Now</button>
+            <button class="btn btn-outline btn-sm" style="width:auto" onclick="loadMemoryBackups()">🔄 Refresh List</button>
+            <div class="table-wrap" style="margin-top:12px">
+              <table>
+                <thead><tr><th>Filename</th><th>Created</th><th>Size</th><th>Action</th></tr></thead>
+                <tbody id="am_memBackupBody"><tr><td colspan="4" style="text-align:center;color:var(--text3)">Click Refresh to load</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">♻️ Rebuild Memory</div>
+            <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Backs up memory first, resyncs Excel, recalculates all statistics and strategy scores. Source Excel data and prediction history are never deleted.</div>
+            <button class="btn btn-danger btn-sm" style="width:auto" onclick="rebuildMemory()">♻️ Rebuild Memory Now</button>
+            <div id="am_rebuildResult" style="margin-top:12px"></div>
+          </div>
+        </div>
+
+        <!-- DATA QUALITY -->
+        <div class="am-tab" id="am-quality" style="display:none">
+          <button class="btn btn-outline btn-sm" style="width:auto" onclick="loadDataQuality()">🔄 Refresh</button>
+          <div class="card"><div class="card-title">⚠️ Low-Quality Lotto Records</div><div id="am_dq_lotto"></div></div>
+          <div class="card"><div class="card-title">⚠️ Low-Quality Color Game Records</div><div id="am_dq_color"></div></div>
+        </div>
+      </div>
+
+      <!-- ── STORAGE & GOOGLE SHEETS ─────────────── -->
+      <div id="panel-storageGoogle" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">☁️ Storage &amp; Google Sheets</div><div class="page-sub">Optional — connect your own Google account. Local Excel keeps working either way.</div></div>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
+          <button class="btn btn-outline btn-sm" onclick="sgTab('overview')">Storage Overview</button>
+          <button class="btn btn-outline btn-sm" onclick="sgTab('connect')">Connect Google Account</button>
+          <button class="btn btn-outline btn-sm" onclick="sgTab('setup')">Spreadsheet Setup</button>
+          <button class="btn btn-outline btn-sm" onclick="sgTab('sync')">Synchronization</button>
+          <button class="btn btn-outline btn-sm" onclick="sgTab('conflicts')">Sync Conflicts</button>
+          <button class="btn btn-outline btn-sm" onclick="sgTab('migration')">Migration</button>
+          <button class="btn btn-outline btn-sm" onclick="sgTab('synclogs')">Sync Logs</button>
+        </div>
+
+        <!-- STORAGE OVERVIEW -->
+        <div class="sg-tab" id="sg-overview">
+          <div class="stat-grid">
+            <div class="stat-card"><div class="stat-val" id="sg_ov_mode" style="font-size:16px">—</div><div class="stat-label">Storage Mode</div></div>
+            <div class="stat-card"><div class="stat-val" id="sg_ov_account" style="font-size:16px">—</div><div class="stat-label">Google Account</div></div>
+            <div class="stat-card"><div class="stat-val" id="sg_ov_sheet" style="font-size:14px">—</div><div class="stat-label">Spreadsheet</div></div>
+            <div class="stat-card"><div class="stat-val" id="sg_ov_lastsync" style="font-size:14px">—</div><div class="stat-label">Last Sync</div></div>
+          </div>
+          <div class="card">
+            <div class="card-title">⚙️ Storage Mode</div>
+            <div class="form-group-d"><label class="form-label-d">Mode</label>
+              <select class="form-input-d" id="sg_mode_select">
+                <option value="local_excel">Local Excel Only</option>
+                <option value="google_sheets">Google Sheets Only</option>
+                <option value="hybrid" selected>Hybrid (Recommended — Local + Google)</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveStorageMode()">💾 Save Storage Mode</button>
+            <div class="alert" id="sg_modeAlert" style="display:none;margin-top:12px"></div>
+          </div>
+          <button class="btn btn-outline btn-sm" style="width:auto" onclick="loadStorageOverview()">🔄 Refresh</button>
+        </div>
+
+        <!-- CONNECT GOOGLE ACCOUNT -->
+        <div class="sg-tab" id="sg-connect" style="display:none">
+          <div class="card">
+            <div class="card-title">🔐 Google Account</div>
+            <div id="sg_accountCard">
+              <div style="text-align:center;color:var(--text3);padding:12px">Loading…</div>
+            </div>
+            <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap" id="sg_accountButtons"></div>
+            <div class="alert alert-info" style="margin-top:14px">
+              ℹ️ SupraLotto never asks for or stores your Google password. You sign in directly through
+              Google's own account picker and consent screen, and only an encrypted access token is stored
+              on this server (never in this webpage, never in browser storage, never on GitHub). Disconnecting
+              never deletes your Google Sheets.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">📄 Personal Spreadsheet</div>
+            <div id="sg_sheetCard"><div style="text-align:center;color:var(--text3);padding:12px">Connect your Google account first.</div></div>
+            <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap" id="sg_sheetButtons"></div>
+          </div>
+
+          <div class="card" id="sg_setupNotice" style="display:none">
+            <div class="card-title">⚠️ Not Available Yet</div>
+            <div style="font-size:12px;color:var(--text2)">Google Sign-In hasn't been turned on for this SupraLotto installation yet.
+            This is a one-time setup step performed by whoever runs SupraLotto (see README_GOOGLE_SHEETS.md, "Application Owner Setup") —
+            it is not something you as a user need to do. Local Excel storage keeps working normally in the meantime.</div>
+          </div>
+        </div>
+
+        <!-- SPREADSHEET SETUP WIZARD -->
+        <div class="sg-tab" id="sg-setup" style="display:none">
+          <div class="card">
+            <div class="card-title">🧙 Spreadsheet Setup Wizard</div>
+            <div style="font-size:12px;color:var(--text2);margin-bottom:14px">Runs automatically after you connect your Google account for the first time. You can also re-run it any time from here.</div>
+
+            <div class="form-group-d"><label class="form-label-d">Step 1 — Spreadsheet Type</label>
+              <select class="form-input-d" id="wz_type"><option value="new">Create New Spreadsheet</option><option value="existing">Use Existing Spreadsheet</option></select>
+            </div>
+            <div class="form-group-d" id="wz_existingUrlGroup" style="display:none">
+              <label class="form-label-d">Paste your Google Sheets URL</label>
+              <input class="form-input-d" id="wz_existingUrl" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+            </div>
+
+            <div class="form-group-d"><label class="form-label-d">Step 2 — Organization</label>
+              <select class="form-input-d" id="wz_org">
+                <option value="one_spreadsheet" selected>One Spreadsheet with Multiple Worksheets (Recommended)</option>
+                <option value="three_separate" disabled>Three Separate Spreadsheets (coming in a later update)</option>
+              </select>
+            </div>
+
+            <div class="form-group-d"><label class="form-label-d">Step 3 — Storage Mode</label>
+              <select class="form-input-d" id="wz_mode">
+                <option value="hybrid" selected>Hybrid — Local Excel + Google Sheets (Recommended)</option>
+                <option value="google_sheets">Google Sheets Only</option>
+                <option value="local_excel">Local Excel Only</option>
+              </select>
+            </div>
+
+            <button class="btn btn-primary" onclick="runSetupWizardStep4()">▶️ Step 4 — Create / Connect Spreadsheet</button>
+            <div id="wz_step4Result" style="margin-top:12px"></div>
+
+            <div id="wz_migrationStep" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+              <div class="form-label-d" style="margin-bottom:8px">Step 5 — Existing Local Data</div>
+              <button class="btn btn-outline btn-sm" style="width:auto" onclick="runSetupWizardMigration()">📤 Upload My Existing Local Excel Results</button>
+              <button class="btn btn-outline btn-sm" style="width:auto" onclick="finishWizard()">⏭️ Start with an Empty Google Sheet</button>
+              <div id="wz_migrationResult" style="margin-top:12px"></div>
+            </div>
+
+            <div id="wz_completion" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)"></div>
+          </div>
+        </div>
+
+        <!-- AUTOMATIC SYNC — normal users never need to click Sync Now.
+             Every Lotto/Color Game result save runs the full pipeline
+             (Excel -> Google Sheets or queue -> AI Memory -> prediction
+             evaluation -> pattern refresh) automatically; this card is a
+             status readout, not an action users are expected to take. -->
+        <div class="sg-tab" id="sg-sync" style="display:none">
+          <div class="card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+              <div class="card-title" style="margin-bottom:0">🔄 Automatic Sync</div>
+              <span id="async_indicator" style="width:10px;height:10px;border-radius:50%;background:#8ba3c7"></span>
+            </div>
+            <div style="font-size:13px;font-weight:700;color:#2ecc71;margin-bottom:10px" id="async_stateLabel">Active</div>
+            <div class="stat-row" style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)">
+              <span style="color:var(--text2);font-size:12px">Last automatic sync</span>
+              <span id="async_lastSync" style="font-size:12px">—</span>
+            </div>
+            <div class="stat-row" style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)">
+              <span style="color:var(--text2);font-size:12px">Pending</span>
+              <span id="async_pending" style="font-size:12px">0</span>
+            </div>
+            <div class="stat-row" style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)">
+              <span style="color:var(--text2);font-size:12px">Failed</span>
+              <span id="async_failed" style="font-size:12px">0</span>
+            </div>
+            <div class="stat-row" style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)">
+              <span style="color:var(--text2);font-size:12px">Google Sheets</span>
+              <span id="async_google" style="font-size:12px">—</span>
+            </div>
+            <div class="stat-row" style="display:flex;justify-content:space-between;padding:6px 0 10px">
+              <span style="color:var(--text2);font-size:12px">Memory Container</span>
+              <span id="async_memory" style="font-size:12px">—</span>
+            </div>
+
+            <!-- Secondary/troubleshooting only — automatic sync already
+                 covers ordinary game-result processing. Never emphasized
+                 as the primary action. -->
+            <button class="btn btn-outline btn-sm" style="width:auto" onclick="forceSyncNow()">Force Sync Now</button>
+            <button id="async_retryBtn" class="btn btn-outline btn-sm" style="width:auto;display:none" onclick="retryFailedSync()">Retry Failed Sync</button>
+            <div id="async_result" style="margin-top:10px;font-size:12px"></div>
+
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+              <div class="card-title" style="font-size:12px">📤 Legacy / Bulk Catch-Up</div>
+              <div style="font-size:11px;color:var(--text2);margin-bottom:8px">For older local Excel records saved before Google Sheets was connected — new results no longer need this, it's handled automatically.</div>
+              <button class="btn btn-outline btn-sm" style="width:auto" onclick="runMigrationFromSyncTab()">Upload Any Un-synced Local Excel Records Now</button>
+              <div id="sg_syncNowResult" style="margin-top:12px"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SYNC CONFLICTS (planned) -->
+        <div class="sg-tab" id="sg-conflicts" style="display:none">
+          <div class="alert alert-info">🚧 Conflict resolution (Keep Local / Keep Google / Merge / Keep Both) is planned for a later update, once two-way sync (Google → Excel) is built. Right now sync is one-directional (Excel → Google), so conflicts can't yet occur.</div>
+        </div>
+
+        <!-- MIGRATION -->
+        <div class="sg-tab" id="sg-migration" style="display:none">
+          <div class="card">
+            <div class="card-title">📤 Upload Existing Local Excel Data to My Google Sheets</div>
+            <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Backs up your local Excel first, then copies all existing Lotto and Color Game results into your connected spreadsheet. Duplicates (matched by Record ID) are skipped automatically.</div>
+            <button class="btn btn-primary btn-sm" style="width:auto" onclick="runMigrationFromMigrationTab()">📤 Start Migration</button>
+            <div id="sg_migrationTabResult" style="margin-top:12px"></div>
+          </div>
+        </div>
+
+        <!-- SYNC LOGS (planned) -->
+        <div class="sg-tab" id="sg-synclogs" style="display:none">
+          <div class="alert alert-info">🚧 A dedicated Sync Logs worksheet is written on every migration (see the "Migration Logs" tab inside your Google Spreadsheet itself). A logs page inside this admin panel is planned alongside two-way sync.</div>
+        </div>
+      </div>
+
+      <!-- ── GOOGLE DATA MIGRATION AUDIT ─────── -->
+      <div id="panel-migrationAudit" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">🔍 Google Data Migration Audit</div><div class="page-sub">Prove every historical row from a connected user's Google Sheet is present in PostgreSQL — no assumptions, no duplicates, no silently-dropped rows. Admin-only.</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title">Run Audit</div>
+          <div class="form-group-d">
+            <label class="form-label-d">User ID (optional — leave blank to audit every connected user)</label>
+            <input class="form-input-d" id="ma_userId" placeholder="e.g. a specific user's session user_id">
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn btn-outline btn-sm" style="width:auto" onclick="maRunAudit(false)">🔍 Run Dry Audit</button>
+            <button class="btn btn-primary btn-sm" style="width:auto" onclick="maRunAudit(true)">⬆️ Migrate Missing Rows</button>
+            <button class="btn btn-outline btn-sm" style="width:auto" onclick="maDownloadReport()">⬇️ Download JSON Report</button>
+          </div>
+          <div class="alert" id="ma_alert" style="display:none;margin-top:12px"></div>
+          <div class="alert alert-info" style="margin-top:8px">Phase 1 covers <strong>Color Game Results, Lotto Results, Prediction History, Intelligent Picks, and Pattern Summary</strong> only. Strategy Performance, Legacy Lotto/Color Results, Sync Logs, Settings, and Color Games History are read from the sheet but reported as <strong>unsupported</strong> — not migrated yet. See Phase 2 notes in <code>backend/db/migration_audit.py</code>.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Report</div>
+          <div id="ma_summary" style="font-size:12px;color:var(--muted,#8892a6);margin-bottom:10px">No audit run yet.</div>
+          <div style="overflow-x:auto">
+            <table class="data-table" style="width:100%;font-size:12px">
+              <thead>
+                <tr>
+                  <th>Worksheet</th><th>Sheet Rows</th><th>PostgreSQL Rows</th><th>Matched</th>
+                  <th>Missing</th><th>Inserted</th><th>Conflicts</th><th>Invalid</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="ma_tableBody">
+                <tr><td colspan="9" style="text-align:center;color:var(--muted,#8892a6);padding:14px 0">Run an audit to see results here.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── GAMES ──────────────────────────── -->
+      <div id="panel-games" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Game Settings</div><div class="page-sub">Configure and control all games</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="card">
+            <div class="card-title">🎲 Color Game</div>
+            <div class="form-group-d">
+              <label class="form-label-d">Status</label>
+              <select class="form-input-d"><option>✓ Enabled</option><option>Disabled</option></select>
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">Min Bet (₱)</label>
+              <input type="number" class="form-input-d" value="1">
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">Max Bet (₱)</label>
+              <input type="number" class="form-input-d" value="1000">
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">Triple Payout Multiplier</label>
+              <input type="number" class="form-input-d" value="10">
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">🎱 PCSO Lotto</div>
+            <div class="form-group-d">
+              <label class="form-label-d">Status</label>
+              <select class="form-input-d"><option>✓ Enabled</option><option>Disabled</option></select>
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">Ticket Price (₱)</label>
+              <input type="number" class="form-input-d" value="20">
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">AI Pick Confidence Threshold</label>
+              <input type="number" class="form-input-d" value="70" min="50" max="99"> <small style="color:var(--text3)">%</small>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="saveSettings()">💾 Save All Settings</button>
+        <div class="alert alert-success" id="settingsAlert" style="display:none;margin-top:12px">✓ Settings saved successfully!</div>
+      </div>
+
+      <!-- ── ANALYTICS ──────────────────────── -->
+      <div id="panel-analytics" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Analytics</div><div class="page-sub">Platform performance & AI accuracy metrics</div></div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-val">2,847</div><div class="stat-label">Total Draws</div></div>
+          <div class="stat-card"><div class="stat-val">₱2.4M</div><div class="stat-label">Est. Winnings</div></div>
+          <div class="stat-card"><div class="stat-val">92%</div><div class="stat-label">AI Accuracy</div></div>
+          <div class="stat-card"><div class="stat-val">4.8★</div><div class="stat-label">User Rating</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">📈 Win Rate by Game</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Game</th><th>Total Picks</th><th>Wins Recorded</th><th>Win Rate</th><th>AI Accuracy</th></tr></thead>
+              <tbody>
+                <tr><td>Color Game</td><td>4,821</td><td>1,204</td><td><span class="badge badge-green">24.9%</span></td><td><span class="badge badge-yellow">92%</span></td></tr>
+                <tr><td>6/55 Lotto</td><td>1,234</td><td>87</td><td><span class="badge badge-blue">7.1%</span></td><td><span class="badge badge-yellow">88%</span></td></tr>
+                <tr><td>6/45 Lotto</td><td>987</td><td>112</td><td><span class="badge badge-blue">11.3%</span></td><td><span class="badge badge-yellow">90%</span></td></tr>
+                <tr><td>Swertres 3D</td><td>2,341</td><td>523</td><td><span class="badge badge-green">22.3%</span></td><td><span class="badge badge-yellow">91%</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SUPPORT ─────────────────────────── -->
+      <div id="panel-support" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Support Tickets</div><div class="page-sub">Manage user help requests</div></div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Ticket ID</th><th>User</th><th>Subject</th><th>Status</th><th>Created</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td style="font-family:monospace">#TKT023</td><td>LuckyWinner85</td><td>Color game result not saving</td><td><span class="badge badge-yellow">Pending</span></td><td>Jun 12, 14:02</td><td><button class="btn btn-primary btn-sm">Reply</button></td></tr>
+                <tr><td style="font-family:monospace">#TKT022</td><td>SwiftPlayer42</td><td>Username change request</td><td><span class="badge badge-green">Resolved</span></td><td>Jun 11, 09:45</td><td><button class="btn btn-outline btn-sm">View</button></td></tr>
+                <tr><td style="font-family:monospace">#TKT021</td><td>QuickChaser07</td><td>AI pick not matching draw</td><td><span class="badge badge-yellow">Pending</span></td><td>Jun 11, 08:30</td><td><button class="btn btn-primary btn-sm">Reply</button></td></tr>
+                <tr><td style="font-family:monospace">#TKT020</td><td>BrightWinner99</td><td>App not loading on iPhone</td><td><span class="badge badge-green">Resolved</span></td><td>Jun 10, 16:22</td><td><button class="btn btn-outline btn-sm">View</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SUGGESTIONS ────────────────────── -->
+      <div id="panel-suggestions" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">User Suggestions</div><div class="page-sub">Feature requests and feedback from users</div></div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Suggestion</th><th>Submitted</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td style="font-family:monospace">#SUG001</td><td>Add dark mode toggle</td><td>Jun 12, 14:02</td><td><span class="badge badge-yellow">Under Review</span></td></tr>
+                <tr><td style="font-family:monospace">#SUG002</td><td>Push notifications for draw results</td><td>Jun 11, 10:15</td><td><span class="badge badge-blue">Planned</span></td></tr>
+                <tr><td style="font-family:monospace">#SUG003</td><td>More color options in color game</td><td>Jun 10, 08:45</td><td><span class="badge badge-green">Completed</span></td></tr>
+                <tr><td style="font-family:monospace">#SUG004</td><td>GCash integration for bets</td><td>Jun 9, 17:30</td><td><span class="badge badge-yellow">Under Review</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── AUDIT LOGS ─────────────────────── -->
+      <div id="panel-logs" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Audit Logs</div><div class="page-sub">Complete activity trail — all user and admin actions</div></div>
+          <button class="btn btn-outline" onclick="showAlert('Export logs coming soon')">⬇ Export</button>
+        </div>
+        <div class="card">
+          <div style="max-height:480px;overflow-y:auto">
+            <div class="log-row"><span class="log-ts">Jun 12 14:32:15</span><span class="log-action">👤 User registered: SwiftPlayer42 (ID: ABC123XYZ)</span></div>
+            <div class="log-row"><span class="log-ts">Jun 12 14:28:47</span><span class="log-action">🏆 Win recorded: Color triple match — P***xy</span></div>
+            <div class="log-row"><span class="log-ts">Jun 12 14:15:22</span><span class="log-action">🎱 PCSO 6/55 result logged — 5/6 match auto-detected</span></div>
+            <div class="log-row"><span class="log-ts">Jun 12 14:02:11</span><span class="log-action">💡 Suggestion submitted: "Add dark mode toggle"</span></div>
+            <div class="log-row"><span class="log-ts">Jun 12 13:58:33</span><span class="log-action">💬 Support ticket opened: #TKT023 by LuckyWinner85</span></div>
+            <div class="log-row"><span class="log-ts">Jun 12 13:45:00</span><span class="log-action">🔑 Admin login: ADMIN001 from 192.168.1.1</span></div>
+            <div class="log-row"><span class="log-ts">Jun 12 12:30:12</span><span class="log-action">👤 User registered: BrightWinner99</span></div>
+            <div class="log-row"><span class="log-ts">Jun 12 11:22:08</span><span class="log-action">🏆 Win recorded: Lotto 6/55 full match — S***07</span></div>
+            <div class="log-row"><span class="log-ts">Jun 12 10:15:48</span><span class="log-action">🎲 Color triple win: L***42</span></div>
+            <div class="log-row"><span class="log-ts">Jun 11 21:05:13</span><span class="log-action">🎱 PCSO result logged by QuickChaser07</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SECURITY ────────────────────────── -->
+      <div id="panel-security" class="panel">
+        <div class="main-header">
+          <div><div class="page-title">Security</div><div class="page-sub">Admin credentials and access control</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🔑 Change Admin Password</div>
+          <div style="max-width:400px">
+            <div class="form-group-d">
+              <label class="form-label-d">Current Password</label>
+              <input type="password" class="form-input-d" placeholder="Current password">
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">New Password</label>
+              <input type="password" id="newPassInput" class="form-input-d" placeholder="New password (min 8 chars)">
+            </div>
+            <div class="form-group-d">
+              <label class="form-label-d">Confirm New Password</label>
+              <input type="password" id="confirmPassInput" class="form-input-d" placeholder="Repeat new password">
+            </div>
+            <button class="btn btn-primary" onclick="saveSettings()">🔐 Update Password</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">🛡️ Active Sessions</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Admin</th><th>IP Address</th><th>Login Time</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td><strong>ADMIN001</strong></td><td style="font-family:monospace">192.168.1.1</td><td>Jun 12, 13:45:00</td><td><span class="badge badge-green">Current Session</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /main -->
+  </div><!-- /dash-layout -->
+</div><!-- /dashboard -->
+
+<script>
+
+  // ══════════════════════════════════════════════════════════════
+  // Excel storage backend integration (Flask, app.py, port 5000)
+  // Lotto and Color Games results are saved as local .xlsx files —
+  // no paid database, cloud storage, or third-party API is used.
+  // ══════════════════════════════════════════════════════════════
+  // IMPORTANT: ?? not || — config.js sets SUPRALOTTO_API_BASE to "" in
+  // production for the same-origin Worker proxy; "" is falsy and `||`
+  // would wrongly discard it, reintroducing the cross-site cookie bug.
+  const API_ROOT = (window.SUPRALOTTO_API_BASE ?? 'http://127.0.0.1:5000');
+  const API_BASE = API_ROOT + '/api';
+
+  async function apiCall(path, options = {}) {
+    try {
+      const sep = path.includes('?') ? '&' : '?';
+      const res = await fetch(API_BASE + path + sep + 't=' + Date.now(), {
+        credentials: 'include',  // send the session cookie so the backend knows which user this is
+        cache: 'no-store',
+        headers: {
+          ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+          'Accept': 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+        ...options,
+      });
+      const json = await res.json().catch(() => ({ success: res.ok }));
+      if (!res.ok || json.success === false) throw new Error(json.error || `HTTP ${res.status}`);
+      return json.data !== undefined ? json.data : json;
+    } catch (err) {
+      throw new Error(err.message || 'Could not reach local Excel backend (is app.py running on port 5000?)');
+    }
+  }
+
+  // Admin-gated calls — the backend's @require_admin routes (spreadsheet
+  // create/connect-existing/validate/disconnect, and now the migration
+  // audit route) check an X-Admin-Key header against the ADMIN_SECRET env
+  // var on Render. This panel's login is a separate local check and never
+  // sent that header before — cached in localStorage (this browser/device
+  // only) after the first prompt so it's not re-typed on every click.
+  async function adminApiCall(path, options = {}) {
+    return apiCall(path, options);
+  }
+
+  function showResultAlert(elId, message, isError) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.className = 'alert ' + (isError ? 'alert-danger' : 'alert-success');
+    if (isError) el.style.cssText += 'background:rgba(206,17,38,.12);border:1px solid rgba(206,17,38,.3);color:#ff7a8a;';
+    el.textContent = message;
+    el.style.display = 'block';
+    setTimeout(() => (el.style.display = 'none'), 4000);
+  }
+
+  (async function checkApiHealth() {
+    const badge = document.getElementById('lottoApiStatus');
+    try {
+      await apiCall('/health');
+      if (badge) { badge.textContent = '✓ Excel backend connected'; badge.className = 'badge badge-green'; }
+    } catch {
+      if (badge) { badge.textContent = '✗ Backend offline — run: python app.py'; badge.className = 'badge badge-red'; }
+    }
+  })();
+
+  // ── Lotto Results ─────────────────────────────────
+  async function saveLottoResult() {
+    const payload = {
+      'Game Name': document.getElementById('lr_game').value,
+      'Draw Date': document.getElementById('lr_date').value.trim(),
+      'Draw Time': document.getElementById('lr_time').value.trim(),
+      'Winning Combination': document.getElementById('lr_combo').value.trim(),
+      'Jackpot Prize': document.getElementById('lr_jackpot').value.trim(),
+      'Number of Winners': document.getElementById('lr_winners').value,
+      'Notes': document.getElementById('lr_notes').value.trim(),
+    };
+    try {
+      const res = await apiCall('/lotto/results', { method: 'POST', body: JSON.stringify(payload) });
+      showResultAlert('lottoResultAlert', autoSyncResultMessage(res), false);
+      loadLottoResults();
+      refreshAutomaticSyncCard();
+    } catch (err) {
+      showResultAlert('lottoResultAlert', '✗ ' + err.message, true);
+    }
+  }
+
+  // Shared by Lotto + Color Game save handlers — the whole point of the
+  // automatic pipeline (backend/services/result_pipeline.py) is that the
+  // user never has to click Sync Now, so the message here reflects
+  // whatever the pipeline actually did (synced now vs. queued for retry)
+  // instead of always claiming success. No extra clicks, no separate
+  // "now go sync it" step.
+  function autoSyncResultMessage(res) {
+    const g = res && res.google_sync;
+    if (!g || g.attempted === false) return '✓ Result saved.';
+    // "background" = the fast-save path (see result_pipeline.py): Google
+    // Sheets sync + AI Memory + pattern refresh are already running
+    // server-side, not something this response waited on.
+    if (g.background) return '✓ Result saved. Syncing to Google Sheets & AI Memory in the background.';
+    if (g.synced) return '✓ Result saved. Google Sheets synchronized. AI Memory updated.';
+    if (g.queued) return '✓ Result saved locally. Google synchronization will retry automatically.';
+    return '✓ Result saved.';
+  }
+
+  async function loadLottoResults() {
+    const params = new URLSearchParams();
+    const game = document.getElementById('lr_f_game').value;
+    const start = document.getElementById('lr_f_start').value.trim();
+    const end = document.getElementById('lr_f_end').value.trim();
+    if (game) params.set('game_name', game);
+    if (start) params.set('start_date', start);
+    if (end) params.set('end_date', end);
+    const tbody = document.getElementById('lottoResultsBody');
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/lotto/results?' + params.toString());
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3)">No results yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr>
+        <td style="font-family:monospace;font-size:11px">${r['Record ID']}</td>
+        <td>${r['Game Name']}</td><td>${r['Draw Date']}</td><td>${r['Draw Time']}</td>
+        <td style="font-family:monospace">${r['Winning Combination']}</td><td>${r['Jackpot Prize']}</td>
+        <td><span class="badge ${r['Status']==='Deleted'?'badge-red':'badge-green'}">${r['Status']}</span></td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteLottoResult('${r['Record ID']}','${r['Game Name']}')">Delete</button></td>
+      </tr>`).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`;
+    }
+  }
+
+  async function deleteLottoResult(recordId, gameName) {
+    if (!confirm('Soft-delete this record? (Status will be set to Deleted, row is kept for history)')) return;
+    try {
+      await apiCall(`/lotto/results/${recordId}?game_name=${encodeURIComponent(gameName)}`, { method: 'DELETE' });
+      loadLottoResults();
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  // ── Color Games Results ─────────────────────────────────
+  async function saveColorResult() {
+    const payload = {
+      'Platform': document.getElementById('cr_platform').value.trim(),
+      'Game Name': document.getElementById('cr_game').value.trim(),
+      'Round ID': document.getElementById('cr_round').value.trim(),
+      'Result Sheet': document.getElementById('cr_sheet').value,
+      'Result Date': document.getElementById('cr_date').value.trim(),
+      'Result Time': document.getElementById('cr_time').value.trim(),
+      'Winning Color': document.getElementById('cr_color').value.trim(),
+      'Winning Number': document.getElementById('cr_number').value.trim(),
+      'Big or Small': document.getElementById('cr_bigsmall').value.trim(),
+      'Odd or Even': document.getElementById('cr_oddeven').value.trim(),
+    };
+    try {
+      const res = await apiCall('/color-games/results', { method: 'POST', body: JSON.stringify(payload) });
+      showResultAlert('colorResultAlert', autoSyncResultMessage(res), false);
+      loadColorResults();
+      refreshAutomaticSyncCard();
+    } catch (err) {
+      showResultAlert('colorResultAlert', '✗ ' + err.message, true);
+    }
+  }
+
+  async function loadColorResults() {
+    const params = new URLSearchParams();
+    const platform = document.getElementById('cr_f_platform').value.trim();
+    const game = document.getElementById('cr_f_game').value.trim();
+    if (platform) params.set('platform', platform);
+    if (game) params.set('game_name', game);
+    const tbody = document.getElementById('colorResultsBody');
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/color-games/results?' + params.toString());
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3)">No results yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr>
+        <td style="font-family:monospace;font-size:11px">${r['Record ID']}</td>
+        <td>${r['Platform']}</td><td>${r['Game Name']}</td><td>${r['Round ID']}</td><td>${r['Result Date']}</td>
+        <td>${r['Winning Color']||''}</td>
+        <td><span class="badge ${r['Status']==='Deleted'?'badge-red':'badge-green'}">${r['Status']}</span></td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteColorResult('${r['Record ID']}')">Delete</button></td>
+      </tr>`).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`;
+    }
+  }
+
+  async function deleteColorResult(recordId) {
+    if (!confirm('Soft-delete this record?')) return;
+    try {
+      await apiCall(`/color-games/results/${recordId}`, { method: 'DELETE' });
+      loadColorResults();
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  // ── Prediction History ─────────────────────────────────
+  async function savePrediction() {
+    const payload = {
+      'Platform': document.getElementById('pr_platform').value.trim(),
+      'Game Name': document.getElementById('pr_game').value.trim(),
+      'Round ID': document.getElementById('pr_round').value.trim(),
+      'Confidence Score': document.getElementById('pr_confidence').value,
+      'Predicted Color': document.getElementById('pr_color').value.trim(),
+      'Predicted Number': document.getElementById('pr_number').value.trim(),
+      'Strategy Used': document.getElementById('pr_strategy').value.trim(),
+      'Prediction Result': 'Pending',
+    };
+    try {
+      await apiCall('/color-games/predictions', { method: 'POST', body: JSON.stringify(payload) });
+      showResultAlert('predictionAlert', '✓ Prediction logged (historical pattern analysis only).', false);
+      loadPredictions();
+    } catch (err) {
+      showResultAlert('predictionAlert', '✗ ' + err.message, true);
+    }
+  }
+
+  async function loadPredictions() {
+    const tbody = document.getElementById('predictionsBody');
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/color-games/predictions');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No predictions logged yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr>
+        <td style="font-family:monospace;font-size:11px">${r['Prediction ID']}</td>
+        <td>${r['Platform']}</td><td>${r['Game Name']}</td><td>${r['Round ID']}</td>
+        <td>${r['Predicted Color']||''} ${r['Predicted Number']||''}</td>
+        <td>${r['Confidence Score']||''}</td>
+        <td><span class="badge badge-blue">${r['Prediction Result']}</span></td>
+      </tr>`).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`;
+    }
+  }
+
+  // ── Legacy Import ─────────────────────────────────
+  async function importLegacyFile() {
+    const fileInput = document.getElementById('li_file');
+    if (!fileInput.files.length) { showResultAlert('legacyImportAlert', '✗ Choose a file first.', true); return; }
+    const fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+    fd.append('migrate_forward', document.getElementById('li_migrate').checked ? 'true' : 'false');
+    try {
+      const result = await apiCall('/legacy/import', { method: 'POST', body: fd });
+      showResultAlert('legacyImportAlert',
+        `✓ Imported ${result.records_imported}/${result.records_found} records (${result.duplicates_skipped} duplicates, ${result.errors_found} errors).`, false);
+      loadMigrationLogs();
+      loadImportErrors();
+    } catch (err) {
+      showResultAlert('legacyImportAlert', '✗ ' + err.message, true);
+    }
+  }
+
+  async function loadMigrationLogs() {
+    const tbody = document.getElementById('migrationLogsBody');
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/legacy/migrations');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No migrations yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr>
+        <td style="font-family:monospace;font-size:11px">${r['Migration ID']}</td><td>${r['Source File']}</td>
+        <td>${r['Records Found']}</td><td>${r['Records Imported']}</td><td>${r['Duplicates Skipped']}</td>
+        <td>${r['Errors Found']}</td><td><span class="badge badge-green">${r['Status']}</span></td>
+      </tr>`).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`;
+    }
+  }
+
+  async function loadImportErrors() {
+    const tbody = document.getElementById('importErrorsBody');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/legacy/errors');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text3)">No errors logged.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr>
+        <td style="font-family:monospace;font-size:11px">${r['Error ID']}</td><td>${r['Source File']}</td>
+        <td>${r['Row Number']}</td><td>${r['Error Type']}</td><td>${r['Error Details']}</td>
+        <td><span class="badge badge-yellow">${r['Resolution Status']}</span></td>
+      </tr>`).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`;
+    }
+  }
+
+  // ── Backups ─────────────────────────────────
+  async function createBackup() {
+    const target = document.getElementById('bk_target').value;
+    try {
+      const result = await apiCall('/backups', { method: 'POST', body: JSON.stringify({ workbook: target || null }) });
+      showResultAlert('backupAlert', `✓ Backup created: ${result.created.length} file(s).`, false);
+      loadBackups();
+    } catch (err) {
+      showResultAlert('backupAlert', '✗ ' + err.message, true);
+    }
+  }
+
+  async function loadBackups() {
+    const tbody = document.getElementById('backupsBody');
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/backups');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No backups yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr>
+        <td style="font-family:monospace;font-size:11px">${r.filename}</td><td>${r.created}</td>
+        <td>${(r.size_bytes/1024).toFixed(1)} KB</td>
+        <td><button class="btn btn-yellow btn-sm" onclick="restoreBackup('${r.filename}')">Restore</button></td>
+      </tr>`).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`;
+    }
+  }
+
+  async function restoreBackup(filename) {
+    if (!confirm(`Restore "${filename}"? This overwrites the current live workbook (a safety backup of the current file is made automatically first).`)) return;
+    try {
+      await apiCall('/backups/restore', { method: 'POST', body: JSON.stringify({ filename, confirm: true }) });
+      alert('✓ Restored successfully.');
+      loadBackups();
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  // ── Export & Download ─────────────────────────────────
+  function downloadWorkbook(name) {
+    window.open(`${API_BASE}/download/${name}`, '_blank');
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // AI Memory & Pattern Intelligence
+  // Local SQLite (storage/memory/memory.db) — free, offline.
+  // Disclaimer: Intelligent Picks are generated from historical frequency,
+  // statistical trends, and past prediction performance. Random games
+  // cannot be predicted with certainty, and no result is guaranteed.
+  // ══════════════════════════════════════════════════════════════
+
+  function amTab(name) {
+    document.querySelectorAll('.am-tab').forEach(t => t.style.display = 'none');
+    const el = document.getElementById('am-' + name);
+    if (el) el.style.display = 'block';
+    const loaders = {
+      overview: loadMemoryOverview, lottoAnalytics: () => {}, colorAnalytics: () => {},
+      picks: () => {}, predictions: loadMemoryPredictions, strategy: loadStrategyPerformance,
+      learning: loadLearningLogs, models: loadModelVersions, backup: loadMemoryBackups, quality: loadDataQuality,
+    };
+    if (loaders[name]) loaders[name]();
+  }
+
+  async function memSyncAndRefreshOverview() {
+    try { await apiCall('/memory/sync', { method: 'POST' }); } catch (err) { /* show below */ }
+    loadMemoryOverview();
+  }
+
+  async function loadMemoryOverview() {
+    try {
+      const d = await apiCall('/memory/overview');
+      document.getElementById('am_ov_lotto').textContent = d.total_lotto_records;
+      document.getElementById('am_ov_color').textContent = d.total_color_game_records;
+      document.getElementById('am_ov_evaluated').textContent = d.total_predictions_evaluated;
+      document.getElementById('am_ov_pending').textContent = d.pending_predictions;
+      document.getElementById('am_ov_lastsync').textContent = d.last_memory_update || 'Never synced yet';
+      document.getElementById('am_ov_model').textContent = d.current_model_version ? `${d.current_model_version.engine_name} v${d.current_model_version.version}` : '—';
+      document.getElementById('am_ov_dbsize').textContent = (d.database_size_bytes / 1024).toFixed(1) + ' KB';
+      document.getElementById('am_ov_quality').textContent = d.data_quality_warnings + ' flagged';
+      document.getElementById('am_ov_best').innerHTML = (d.best_strategies || []).map(s => `<div class="stat-row"><span class="stat-label">${s.strategy_name}</span><span class="badge badge-green">${s.performance_score}</span></div>`).join('') || '<span style="color:var(--text3)">No evaluated strategies yet.</span>';
+      document.getElementById('am_ov_worst').innerHTML = (d.weakest_strategies || []).map(s => `<div class="stat-row"><span class="stat-label">${s.strategy_name}</span><span class="badge badge-red">${s.performance_score}</span></div>`).join('') || '<span style="color:var(--text3)">No evaluated strategies yet.</span>';
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function rebuildLottoStats() {
+    const game = document.getElementById('am_l_game').value;
+    try { await apiCall(`/memory/lotto/rebuild/${encodeURIComponent(game)}`, { method: 'POST' }); loadLottoAnalytics(); }
+    catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function loadLottoAnalytics() {
+    const game = document.getElementById('am_l_game').value;
+    try {
+      const p = await apiCall(`/memory/lotto/patterns/${encodeURIComponent(game)}`);
+      const ballHtml = (rows, key) => rows.map(r => `<span class="badge badge-blue" style="margin:2px">${r.number_value} (${key==='overdue'?r.draws_since_last_seen+' draws ago':r[key]})</span>`).join(' ') || '<span style="color:var(--text3)">Not enough data — sync & rebuild first.</span>';
+      document.getElementById('am_l_hot').innerHTML = ballHtml(p.hot_numbers, 'hot_score');
+      document.getElementById('am_l_cold').innerHTML = ballHtml(p.cold_numbers, 'cold_score');
+      document.getElementById('am_l_overdue').innerHTML = ballHtml(p.overdue_numbers, 'overdue');
+      const cats = Object.entries(p.pattern_categories || {});
+      document.getElementById('am_l_patterns').innerHTML = cats.length ? cats.map(([type, rows]) =>
+        `<div style="margin-bottom:10px"><strong style="color:var(--yellow);font-size:12px">${type}</strong><br>` +
+        rows.slice(0,5).map(r => `<span class="badge badge-yellow" style="margin:2px">${r.combination_value} ×${r.occurrence_count}</span>`).join(' ') + `</div>`
+      ).join('') : '<span style="color:var(--text3)">No pattern data yet.</span>';
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function rebuildColorStats() {
+    const platform = document.getElementById('am_c_platform').value.trim();
+    const game = document.getElementById('am_c_game').value.trim();
+    try { await apiCall('/memory/color-games/rebuild', { method: 'POST', body: JSON.stringify({ platform, game_name: game }) }); loadColorAnalytics(); }
+    catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function loadColorAnalytics() {
+    const platform = document.getElementById('am_c_platform').value.trim();
+    const game = document.getElementById('am_c_game').value.trim();
+    try {
+      const p = await apiCall(`/memory/color-games/patterns?platform=${encodeURIComponent(platform)}&game_name=${encodeURIComponent(game)}`);
+      document.getElementById('am_c_freq').innerHTML = Object.entries(p.color_frequency || {}).map(([c,n]) => `<span class="badge badge-blue" style="margin:2px">${c}: ${n}</span>`).join(' ') || '<span style="color:var(--text3)">No data yet.</span>';
+      document.getElementById('am_c_streak').innerHTML = `<div class="stat-row"><span class="stat-label">Current streak</span><span class="stat-val">${p.current_streak?.value||'—'} × ${p.current_streak?.length||0}</span></div><div class="stat-row"><span class="stat-label">Historical max streak</span><span class="stat-val">${p.max_historical_streak||0}</span></div>`;
+      const seq = p.sequence_patterns?.['Color Sequence'] || [];
+      document.getElementById('am_c_seq').innerHTML = seq.slice(0,10).map(s => `<div class="stat-row"><span class="stat-label">${s.sequence_value} → ${s.successor_result}</span><span class="stat-val">${(s.estimated_probability*100).toFixed(1)}% (${s.successor_count}/${s.occurrence_count})</span></div>`).join('') || '<span style="color:var(--text3)">No sequence data yet.</span>';
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function generateLottoPick() {
+    const game = document.getElementById('am_pk_lgame').value;
+    const mode = document.getElementById('am_pk_lmode').value;
+    const el = document.getElementById('am_pk_lresult');
+    el.innerHTML = 'Generating…';
+    try {
+      const picks = await apiCall('/memory/intelligent-pick/lotto', { method: 'POST', body: JSON.stringify({ game_name: game, mode, pick_count: 1 }) });
+      const p = picks[0];
+      el.innerHTML = `<div class="insight-card" style="border-left-color:var(--yellow)">
+        <strong style="display:block;color:var(--yellow);font-size:16px;margin-bottom:6px">${p.pick.join(' - ')}</strong>
+        <div style="font-size:12px;color:var(--text2)">Mode: ${p.mode} · Confidence: ${p.confidence_score}% (max 85%, internal pattern agreement only) · Sample size: ${p.data_sample_size}<br>
+        Strategies used: ${p.strategy_combination.join(', ')}<br><em>${p.disclaimer}</em></div></div>`;
+    } catch (err) { el.innerHTML = `<span style="color:var(--red)">✗ ${err.message}</span>`; }
+  }
+
+  async function generateColorPick() {
+    const platform = document.getElementById('am_pk_cplatform').value.trim();
+    const game = document.getElementById('am_pk_cgame').value.trim();
+    const mode = document.getElementById('am_pk_cmode').value;
+    const el = document.getElementById('am_pk_cresult');
+    el.innerHTML = 'Generating…';
+    try {
+      const p = await apiCall('/memory/intelligent-pick/color-game', { method: 'POST', body: JSON.stringify({ platform, game_name: game, mode }) });
+      el.innerHTML = `<div class="insight-card" style="border-left-color:var(--yellow)">
+        <strong style="display:block;color:var(--yellow);font-size:16px;margin-bottom:6px">${p.pick.color || '—'}</strong>
+        <div style="font-size:12px;color:var(--text2)">Mode: ${p.mode} · Confidence: ${p.confidence_score}% · Sample size: ${p.data_sample_size}<br>
+        Strategies used: ${p.strategy_combination.join(', ')}<br><em>${p.disclaimer}</em></div></div>`;
+    } catch (err) { el.innerHTML = `<span style="color:var(--red)">✗ ${err.message}</span>`; }
+  }
+
+  async function evaluatePendingPredictions() {
+    try { const r = await apiCall('/memory/evaluate', { method: 'POST' }); alert(`✓ Evaluated ${r.evaluated}, ${r.unable_to_evaluate_yet} still awaiting results.`); loadMemoryPredictions(); }
+    catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function loadMemoryPredictions() {
+    const tbody = document.getElementById('am_predBody');
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/memory/predictions');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No predictions yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr>
+        <td style="font-family:monospace;font-size:11px">${r.prediction_id}</td><td>${r.prediction_type}</td><td>${r.game_name}</td>
+        <td style="font-size:11px">${r.strategy_id}</td><td>${r.confidence_score}%</td>
+        <td><span class="badge ${r.result_status==='Correct'?'badge-green':r.result_status==='Incorrect'?'badge-red':'badge-yellow'}">${r.result_status}</span></td>
+        <td>${r.match_count ?? '—'}</td></tr>`).join('');
+    } catch (err) { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`; }
+  }
+
+  async function loadStrategyPerformance() {
+    const tbody = document.getElementById('am_stratBody');
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/memory/strategy-performance');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No strategies evaluated yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr>
+        <td>${r.strategy_name}</td><td>${r.game_category}</td><td>${r.total_predictions}</td>
+        <td>${r.accuracy_rate}%</td><td>${r.rolling_10_accuracy}%</td><td>${r.performance_score}</td>
+        <td><span class="badge badge-blue">${r.reliability_level}</span></td></tr>`).join('');
+    } catch (err) { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`; }
+  }
+
+  async function loadLearningLogs() {
+    const el = document.getElementById('am_learningLogs');
+    el.innerHTML = 'Loading…';
+    try {
+      const rows = await apiCall('/memory/learning-logs');
+      el.innerHTML = rows.length ? rows.map(r => `<div class="log-row"><span class="log-ts">${r.created_at}</span><span class="log-action">[${r.event_type}] ${r.event_summary}</span></div>`).join('') : '<span style="color:var(--text3)">No learning events logged yet.</span>';
+    } catch (err) { el.innerHTML = `<span style="color:var(--red)">✗ ${err.message}</span>`; }
+  }
+
+  async function loadModelVersions() {
+    const tbody = document.getElementById('am_modelBody');
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/memory/model-versions');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3)">No model versions registered yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr><td>${r.engine_name}</td><td>${r.version}</td><td>${r.records_analyzed}</td><td>${r.created_at}</td><td><span class="badge badge-green">${r.status}</span></td></tr>`).join('');
+    } catch (err) { tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`; }
+  }
+
+  async function createMemoryBackup() {
+    try { await apiCall('/memory/backups', { method: 'POST' }); alert('✓ Memory backup created.'); loadMemoryBackups(); }
+    catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function loadMemoryBackups() {
+    const tbody = document.getElementById('am_memBackupBody');
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text3)">Loading…</td></tr>';
+    try {
+      const rows = await apiCall('/memory/backups');
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No memory backups yet.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(r => `<tr><td style="font-family:monospace;font-size:11px">${r.filename}</td><td>${r.created}</td><td>${(r.size_bytes/1024).toFixed(1)} KB</td>
+        <td><button class="btn btn-yellow btn-sm" onclick="restoreMemoryBackup('${r.filename}')">Restore</button></td></tr>`).join('');
+    } catch (err) { tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--red)">✗ ${err.message}</td></tr>`; }
+  }
+
+  async function restoreMemoryBackup(filename) {
+    if (!confirm(`Restore memory from "${filename}"? Current memory is backed up automatically first.`)) return;
+    try { await apiCall('/memory/backups/restore', { method: 'POST', body: JSON.stringify({ filename, confirm: true }) }); alert('✓ Restored.'); loadMemoryBackups(); }
+    catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function rebuildMemory() {
+    if (!confirm('Rebuild memory now? This backs up first, resyncs Excel, and recalculates all statistics/strategy scores. Source data is never deleted.')) return;
+    const el = document.getElementById('am_rebuildResult');
+    el.textContent = 'Rebuilding…';
+    try {
+      const r = await apiCall('/memory/rebuild', { method: 'POST' });
+      el.innerHTML = `✓ Rebuilt: ${r.lotto_games_rebuilt.length} Lotto game(s), ${r.color_game_pairs_rebuilt.length} Color Game pair(s), ${r.strategies_recalculated} strateg(y/ies) recalculated. Validation: ${r.validation_report.ok ? '✓ OK' : '✗ ' + r.validation_report.error}`;
+    } catch (err) { el.innerHTML = `✗ ${err.message}`; }
+  }
+
+  async function loadDataQuality() {
+    try {
+      const d = await apiCall('/memory/data-quality');
+      document.getElementById('am_dq_lotto').innerHTML = d.lotto_low_quality.length
+        ? d.lotto_low_quality.map(r => `<div class="stat-row"><span class="stat-label">${r.record_id} — ${r.game_name} ${r.draw_date}</span><span class="badge badge-red">Score ${r.data_quality_score}</span></div>`).join('')
+        : '<span style="color:var(--text3)">No low-quality Lotto records.</span>';
+      document.getElementById('am_dq_color').innerHTML = d.color_game_low_quality.length
+        ? d.color_game_low_quality.map(r => `<div class="stat-row"><span class="stat-label">${r.record_id} — ${r.platform}/${r.game_name}</span><span class="badge badge-red">Score ${r.data_quality_score}</span></div>`).join('')
+        : '<span style="color:var(--text3)">No low-quality Color Game records.</span>';
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // Storage & Google Sheets
+  // ONE platform-level Google OAuth client (configured by whoever runs
+  // SupraLotto). End users just click Connect — no developer setup shown.
+  // Local Excel remains the default/working storage regardless of
+  // whether Google is connected.
+  // ══════════════════════════════════════════════════════════════
+
+  function sgTab(name) {
+    document.querySelectorAll('.sg-tab').forEach(t => t.style.display = 'none');
+    const el = document.getElementById('sg-' + name);
+    if (el) el.style.display = 'block';
+    if (name === 'overview') loadStorageOverview();
+    if (name === 'connect') { loadGoogleAccountCard(); loadSpreadsheetCard(); }
+    if (name === 'sync') refreshAutomaticSyncCard();
+  }
+
+  // ── Google Data Migration Audit ─────────────────────────────────
+  // Calls POST /api/admin/google-migration/audit (see backend/app.py +
+  // backend/db/migration_audit.py). Admin-only — never reachable by
+  // normal users, and this whole panel/page requires the local admin
+  // login already. dry_run=true (default) makes zero DB changes;
+  // migrate=true inserts only rows genuinely missing from PostgreSQL.
+  let maLastReport = null;
+
+  function maRowsFor(report) {
+    // Accepts either a single-user report ({worksheets: {...}}) or the
+    // multi-user report ({results: [...]}) and returns one merged view:
+    // for multi-user, worksheet totals are summed across all users.
+    if (report && report.worksheets) return report.worksheets;
+    if (report && Array.isArray(report.results)) {
+      const merged = {};
+      for (const r of report.results) {
+        for (const [name, w] of Object.entries(r.worksheets || {})) {
+          if (!merged[name]) merged[name] = { sheet_rows: 0, postgres_rows: 0, matched: 0, missing_in_postgres: 0, inserted: 0, skipped_existing: 0, conflicts: 0, invalid_rows: 0, unsupported_reason: w.unsupported_reason || null, status: w.status };
+          const m = merged[name];
+          m.sheet_rows += w.sheet_rows || 0;
+          m.postgres_rows += w.postgres_rows || 0;
+          m.matched += w.matched || 0;
+          m.missing_in_postgres += w.missing_in_postgres || 0;
+          m.inserted += w.inserted || 0;
+          m.skipped_existing += w.skipped_existing || 0;
+          m.conflicts += w.conflicts || 0;
+          m.invalid_rows += w.invalid_rows || 0;
+          if (w.unsupported_reason) m.unsupported_reason = w.unsupported_reason;
+          if (w.status === 'needs_attention') m.status = 'needs_attention';
+        }
+      }
+      return merged;
+    }
+    return {};
+  }
+
+  function maRenderReport(report) {
+    maLastReport = report;
+    const rows = maRowsFor(report);
+    const tbody = document.getElementById('ma_tableBody');
+    const entries = Object.entries(rows);
+    if (!entries.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted,#8892a6);padding:14px 0">No worksheet data returned.</td></tr>`;
+    } else {
+      tbody.innerHTML = entries.map(([name, w]) => {
+        const status = w.status === 'unsupported' ? 'Unsupported'
+          : w.status === 'verified' ? '✓ Verified'
+          : w.status === 'needs_attention' ? '⚠ Needs attention' : (w.status || '—');
+        const statusColor = w.status === 'verified' ? '#2ecc71' : w.status === 'unsupported' ? '#8892a6' : '#f5b942';
+        const statusTitle = w.status === 'unsupported' ? (w.unsupported_reason || 'No complete PostgreSQL table/repository mapping yet') : '';
+        return `<tr>
+          <td>${name}</td><td>${w.sheet_rows ?? 0}</td><td>${w.postgres_rows ?? 0}</td><td>${w.matched ?? 0}</td>
+          <td>${w.missing_in_postgres ?? 0}</td><td>${w.inserted ?? 0}</td><td>${w.conflicts ?? 0}</td><td>${w.invalid_rows ?? 0}</td>
+          <td style="color:${statusColor};font-weight:700" title="${statusTitle}">${status}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    const usersAudited = report.users_audited !== undefined ? report.users_audited : 1;
+    const overallStatus = report.status || '—';
+    const mode = report.migrated ? 'Migration' : 'Dry audit';
+    document.getElementById('ma_summary').textContent =
+      `Phase 1 · ${mode} · users audited: ${usersAudited} · overall status: ${overallStatus}` +
+      (report.generated_at ? ` · ${new Date(report.generated_at).toLocaleString()}` : '') +
+      ' · Full Google Sheets migration is NOT complete — unsupported worksheets are shown above.';
+  }
+
+  async function maRunAudit(migrate) {
+    const userId = (document.getElementById('ma_userId').value || '').trim();
+    const alertEl = 'ma_alert';
+    const qs = migrate ? 'migrate=true' : 'dry_run=true';
+    const path = `/admin/google-migration/audit?${qs}${userId ? '&user_id=' + encodeURIComponent(userId) : ''}`;
+    try {
+      showResultAlert(alertEl, migrate ? 'Migrating missing rows…' : 'Running dry audit…', false);
+      const report = await adminApiCall(path, { method: 'POST' });
+      maRenderReport(report);
+      const totals = report.grand_totals || report.totals || {};
+      showResultAlert(alertEl,
+        `✓ ${migrate ? 'Migration' : 'Dry audit'} complete — ${totals.missing_in_postgres ?? 0} missing, ${totals.conflicts ?? 0} conflicts, ${totals.invalid_rows ?? 0} invalid` +
+        (migrate ? `, ${totals.inserted ?? 0} inserted` : ''), false);
+    } catch (err) {
+      showResultAlert(alertEl, '✗ ' + err.message, true);
+    }
+  }
+
+  function maDownloadReport() {
+    if (!maLastReport) { showResultAlert('ma_alert', '✗ Run an audit first.', true); return; }
+    const blob = new Blob([JSON.stringify(maLastReport, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `google-migration-audit-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // ── Automatic Sync status card ──────────────────────────────────
+  // Reads /api/sync/status (see app.py) — never asks the user to click
+  // anything to keep this current; called after every result save, when
+  // the Synchronization tab opens, on tab-focus/reconnect, and on load.
+  async function refreshAutomaticSyncCard() {
+    try {
+      const s = await apiCall('/sync/status');
+      const dotColors = { green: '#2ecc71', yellow: '#FCD116', red: 'var(--red)', gray: '#8ba3c7' };
+      const dot = document.getElementById('async_indicator');
+      if (dot) dot.style.background = dotColors[s.indicator] || '#8ba3c7';
+
+      const stateLabels = { green: 'Active', yellow: 'Active — syncing', red: 'Attention required', gray: 'Local-only mode' };
+      const stateEl = document.getElementById('async_stateLabel');
+      if (stateEl) { stateEl.textContent = stateLabels[s.indicator] || 'Active'; stateEl.style.color = dotColors[s.indicator] || '#2ecc71'; }
+
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setText('async_lastSync', s.last_automatic_sync_at || 'Never');
+      setText('async_pending', s.pending_count || 0);
+      setText('async_failed', s.failed_count || 0);
+      setText('async_google', s.storage_mode === 'local_excel' ? 'Not used (Local Device Only)' : (s.google_sheets_connected && s.spreadsheet_connected ? 'Connected' : 'Not connected'));
+      setText('async_memory', s.memory_container_updated_at ? ('Updated ' + s.memory_container_updated_at) : 'Updated');
+
+      // "Retry Failed Sync" only appears when there's something to retry —
+      // never shown as a default/primary action.
+      const retryBtn = document.getElementById('async_retryBtn');
+      if (retryBtn) retryBtn.style.display = (s.failed_count || 0) > 0 ? 'inline-block' : 'none';
+    } catch (e) { /* keep last-known card state rather than blanking it on a transient failure */ }
+  }
+
+  async function forceSyncNow() {
+    const el = document.getElementById('async_result');
+    if (el) el.textContent = 'Syncing…';
+    try {
+      const r = await apiCall('/sync/force', { method: 'POST' });
+      if (el) el.innerHTML = `✓ Processed ${r.processed}, completed ${r.completed}${r.dead_letter ? `, ${r.dead_letter} moved to failed` : ''}.`;
+      refreshAutomaticSyncCard();
+    } catch (err) { if (el) el.innerHTML = `✗ ${err.message}`; }
+  }
+
+  async function retryFailedSync() {
+    const el = document.getElementById('async_result');
+    if (el) el.textContent = 'Retrying…';
+    try {
+      const r = await apiCall('/sync/retry-failed', { method: 'POST' });
+      if (el) el.innerHTML = `✓ Requeued ${r.requeued}, completed ${r.completed}.`;
+      refreshAutomaticSyncCard();
+    } catch (err) { if (el) el.innerHTML = `✗ ${err.message}`; }
+  }
+
+  // Automatic sync triggers (spec): app start, tab becomes active, network
+  // reconnects — all just re-run the status refresh (which itself reflects
+  // whatever the backend's opportunistic queue tick / retry schedule has
+  // already done — the frontend never has to trigger the actual sync).
+  window.addEventListener('focus', () => { refreshAutomaticSyncCard(); });
+  window.addEventListener('online', () => { refreshAutomaticSyncCard(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAutomaticSyncCard(); });
+
+  async function loadStorageOverview() {
+    try {
+      const d = await apiCall('/storage/settings');
+      const modeLabels = { local_excel: 'Local Excel Only', google_sheets: 'Google Sheets Only', hybrid: 'Hybrid' };
+      document.getElementById('sg_ov_mode').textContent = modeLabels[d.storage_mode] || d.storage_mode;
+      document.getElementById('sg_ov_account').textContent = d.google_account.connected ? (d.google_account.google_email || 'Connected') : 'Not connected';
+      document.getElementById('sg_ov_sheet').textContent = d.spreadsheet ? d.spreadsheet.spreadsheet_name : 'Not connected';
+      document.getElementById('sg_ov_lastsync').textContent = d.last_sync_at || 'Never';
+      document.getElementById('sg_mode_select').value = d.storage_mode;
+    } catch (err) { showResultAlert('sg_modeAlert', '✗ ' + err.message, true); }
+  }
+
+  async function saveStorageMode() {
+    const mode = document.getElementById('sg_mode_select').value;
+    try {
+      await apiCall('/storage/settings', { method: 'POST', body: JSON.stringify({ storage_mode: mode }) });
+      showResultAlert('sg_modeAlert', '✓ Storage mode saved: ' + mode, false);
+      loadStorageOverview();
+    } catch (err) { showResultAlert('sg_modeAlert', '✗ ' + err.message, true); }
+  }
+
+  const CONNECTION_STATUS_LABELS = {
+    not_connected: 'Not Connected', connected: 'Connected', expired: 'Connection Expired',
+    reconnect_required: 'Reconnect Required', revoked: 'Permission Revoked',
+  };
+
+  async function loadGoogleAccountCard() {
+    const card = document.getElementById('sg_accountCard');
+    const buttons = document.getElementById('sg_accountButtons');
+    try {
+      const d = await apiCall('/google/status');
+      document.getElementById('sg_setupNotice').style.display = 'none';
+
+      if (!d.connected) {
+        card.innerHTML = `<div style="text-align:center;padding:16px"><div style="font-size:32px;margin-bottom:8px">🔌</div><strong>Not Connected</strong><div style="font-size:12px;color:var(--text3);margin-top:4px">Connect your personal Google account to save results to your own Google Sheets.</div></div>`;
+        buttons.innerHTML = `<button class="btn btn-primary btn-sm" style="width:auto" onclick="connectGoogleAccount()">🔗 Connect Google Account</button>`;
+        return;
+      }
+
+      const statusLabel = CONNECTION_STATUS_LABELS[d.connection_status] || d.connection_status;
+      const pic = d.google_profile_picture ? `<img src="${d.google_profile_picture}" style="width:48px;height:48px;border-radius:50%;margin-bottom:8px">` : '👤';
+      card.innerHTML = `<div style="text-align:center;padding:8px">
+        <div>${pic}</div>
+        <strong>${d.google_display_name || d.google_email || 'Connected'}</strong>
+        <div style="font-size:12px;color:var(--text2)">${d.google_email || ''}</div>
+        <div style="margin-top:8px"><span class="badge ${d.connection_status==='connected'?'badge-green':'badge-yellow'}">${statusLabel}</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">
+          Connected: ${d.connected_at || '—'} · Last token refresh: ${d.last_refreshed_at || '—'}<br>
+          Granted permissions: ${(d.granted_scopes||[]).map(s=>s.split('/').pop()).join(', ')}
+        </div>
+        ${d.last_error ? `<div style="color:var(--red);font-size:11px;margin-top:6px">${d.last_error}</div>` : ''}
+      </div>`;
+
+      const needsReconnect = d.connection_status !== 'connected';
+      buttons.innerHTML = `
+        ${needsReconnect ? '<button class="btn btn-primary btn-sm" style="width:auto" onclick="connectGoogleAccount()">🔄 Reconnect Google Account</button>' : ''}
+        <button class="btn btn-danger btn-sm" style="width:auto" onclick="disconnectGoogleAccount()">✕ Disconnect Google Account</button>
+        <button class="btn btn-outline btn-sm" style="width:auto" onclick="loadGoogleAccountCard()">🔄 Refresh Status</button>`;
+    } catch (err) {
+      document.getElementById('sg_setupNotice').style.display = 'block';
+      card.innerHTML = `<div style="text-align:center;color:var(--text3);padding:12px">Google Sign-In isn't available right now.</div>`;
+      buttons.innerHTML = '';
+    }
+  }
+
+  async function loadSpreadsheetCard() {
+    const card = document.getElementById('sg_sheetCard');
+    const buttons = document.getElementById('sg_sheetButtons');
+    try {
+      const sheet = await apiCall('/google/spreadsheets/status');
+      if (!sheet || !sheet.spreadsheet_id) {
+        card.innerHTML = `<div style="text-align:center;padding:16px"><div style="font-size:32px;margin-bottom:8px">📄</div><strong>No Spreadsheet Connected</strong></div>`;
+        buttons.innerHTML = `<button class="btn btn-primary btn-sm" style="width:auto" onclick="sgTab('setup')">🧙 Open Setup Wizard</button>`;
+        return;
+      }
+      const masked = sheet.spreadsheet_id.slice(0,6) + '••••••' + sheet.spreadsheet_id.slice(-4);
+      card.innerHTML = `<div>
+        <div class="stat-row"><span class="stat-label">Name</span><span class="stat-val">${sheet.spreadsheet_name}</span></div>
+        <div class="stat-row"><span class="stat-label">Owner</span><span class="stat-val">${sheet.owner_email || '—'}</span></div>
+        <div class="stat-row"><span class="stat-label">Spreadsheet ID</span><span class="stat-val" style="font-family:monospace">${masked}</span></div>
+        <div class="stat-row"><span class="stat-label">Created</span><span class="stat-val">${sheet.created_at}</span></div>
+        <div class="stat-row"><span class="stat-label">Last validated</span><span class="stat-val">${sheet.last_validated_at || '—'}</span></div>
+        <div class="stat-row"><span class="stat-label">Last synced</span><span class="stat-val">${sheet.last_synced_at || 'Never'}</span></div>
+        <div class="stat-row"><span class="stat-label">Status</span><span class="badge ${sheet.connection_status==='connected'?'badge-green':'badge-red'}">${sheet.connection_status}</span></div>
+      </div>`;
+      buttons.innerHTML = `
+        <button class="btn btn-outline btn-sm" style="width:auto" onclick="window.open('https://docs.google.com/spreadsheets/d/${sheet.spreadsheet_id}/edit','_blank')">🔗 Open in Google Sheets</button>
+        <button class="btn btn-outline btn-sm" style="width:auto" onclick="validateSpreadsheet()">✅ Validate Connection</button>
+        <button class="btn btn-outline btn-sm" style="width:auto" onclick="sgTab('setup')">🔁 Change Spreadsheet</button>
+        <button class="btn btn-danger btn-sm" style="width:auto" onclick="disconnectSpreadsheet()">✕ Disconnect Spreadsheet</button>`;
+    } catch (err) {
+      card.innerHTML = `<div style="text-align:center;color:var(--text3);padding:12px">Connect your Google account first.</div>`;
+      buttons.innerHTML = '';
+    }
+  }
+
+  let sgOAuthPopup = null;
+  function connectGoogleAccount() {
+    // Opens Google's own account picker + consent screen in a popup —
+    // SupraLotto never sees or stores the user's Google password.
+    const url = API_ROOT + '/auth/google/connect';
+    sgOAuthPopup = window.open(url, 'supralottoGoogleOAuth', 'width=520,height=720,resizable=yes,scrollbars=yes');
+    // Deliberately no sgOAuthPopup.closed check anywhere in this file —
+    // while the popup is on accounts.google.com (cross-origin), reading
+    // .closed/.location/.document throws/warns under Cross-Origin-Opener-
+    // Policy ("would block the window.closed call"). window.open() never
+    // throws even if blocked by a popup blocker, so there's no reliable
+    // synchronous way to detect that case either; BroadcastChannel/
+    // postMessage/focus/visibility below are what actually detect
+    // completion, and if the popup was truly blocked the user just sees
+    // nothing happen and can retry.
+  }
+
+  // Retry loop, not a single request — the OAuth callback may finish writing
+  // the connection a beat after the popup posts its message.
+  async function sgWaitForGoogleConnection(maxAttempts = 8) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const status = await apiCall('/google/status').catch(() => null);
+      if (status && status.connected) {
+        await loadGoogleAccountCard();
+        await loadSpreadsheetCard();
+        loadStorageOverview();
+        return true;
+      }
+      await new Promise(resolve => setTimeout(resolve, attempt * 500));
+    }
+    return false;
+  }
+
+  // ── OAuth completion — same lock pattern as the main app, so
+  // BroadcastChannel/postMessage/focus/visibility can never trigger
+  // duplicate overlapping refresh requests. ──────────────────────────
+  let sgOAuthRefreshInProgress = false;
+  async function sgHandleOAuthCompletion(status, message) {
+    if (sgOAuthRefreshInProgress) return;
+    sgOAuthRefreshInProgress = true;
+    try {
+      if (status === 'success') {
+        const connected = await sgWaitForGoogleConnection();
+        if (connected) {
+          showResultAlert('sg_modeAlert', 'Google Sheets connected successfully', false);
+          sgTab('setup');  // auto-launch the wizard, per spec
+        } else {
+          showResultAlert('sg_modeAlert', 'Google was connected, but status is still updating. Please refresh.', true);
+        }
+      } else {
+        showResultAlert('sg_modeAlert', message || 'Could not connect Google Sheets', true);
+      }
+    } finally {
+      sgOAuthRefreshInProgress = false;
+    }
+  }
+
+  // Primary signal — works even when the popup's opener relationship with
+  // this admin panel window was severed by the browser's COOP defaults
+  // while it was on accounts.google.com.
+  if ('BroadcastChannel' in window) {
+    const sgOAuthChannel = new BroadcastChannel('supralotto-google-oauth');
+    sgOAuthChannel.addEventListener('message', (event) => {
+      if (event.data?.type !== 'SUPRALOTTO_GOOGLE_OAUTH_COMPLETE') return;
+      sgHandleOAuthCompletion(event.data.status, event.data.message);
+    });
+  }
+
+  // Secondary fallback — same-origin postMessage.
+  window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return; // security: only our own origin
+    if (!event.data || (event.data.type !== 'SUPRALOTTO_GOOGLE_OAUTH_COMPLETE' && event.data.type !== 'SUPRALOTTO_GOOGLE_CONNECTED')) return;
+    sgHandleOAuthCompletion(event.data.status, event.data.message);
+  });
+
+  // Last-resort fallback — covers same-tab redirects and any browser that
+  // blocks both BroadcastChannel and postMessage. This is a SILENT refresh
+  // (no "connected successfully" toast, no auto-jump to the setup tab) —
+  // unlike the OAuth-message-driven path above, focus/visibility fire on
+  // every ordinary tab-switch, not just after a completed OAuth flow, so it
+  // must not assume success or show alerts. Throttled via the same lock so
+  // rapid focus/visibility churn can't fire overlapping requests.
+  let sgFocusRefreshInProgress = false;
+  async function sgSilentRefreshIfAccountCardVisible() {
+    if (sgFocusRefreshInProgress || !document.getElementById('sg_accountCard')) return;
+    sgFocusRefreshInProgress = true;
+    try {
+      await loadGoogleAccountCard();
+      await loadSpreadsheetCard();
+    } finally {
+      sgFocusRefreshInProgress = false;
+    }
+  }
+  window.addEventListener('focus', () => { sgSilentRefreshIfAccountCardVisible(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') sgSilentRefreshIfAccountCardVisible();
+  });
+
+  async function disconnectGoogleAccount() {
+    if (!confirm('Disconnect your Google account? Your Google Sheets are NOT deleted — only this app\'s local access is removed.')) return;
+    try {
+      await apiCall('/google/disconnect', { method: 'POST' });
+      alert('✓ Disconnected. Local Excel storage keeps working normally.');
+      loadGoogleAccountCard(); loadSpreadsheetCard();
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function validateSpreadsheet() {
+    try {
+      const r = await apiCall('/google/spreadsheets/validate', { method: 'POST' });
+      alert(r.valid ? '✓ Spreadsheet connection is valid and writable.' : `✗ Validation failed: ${r.write_error || 'missing worksheets: ' + (r.missing_worksheets||[]).join(', ')}`);
+      loadSpreadsheetCard();
+    } catch (err) { alert('✗ ' + err.message); }
+  }
+
+  async function disconnectSpreadsheet() {
+    if (!confirm('Disconnect this spreadsheet? The Google Sheet itself is NOT deleted — you can reconnect it later from Setup Wizard → Use Existing Spreadsheet.')) return;
+    try { await apiCall('/google/spreadsheets/disconnect', { method: 'POST' }); loadSpreadsheetCard(); }
+    catch (err) { alert('✗ ' + err.message); }
+  }
+
+  // ── Setup Wizard ─────────────────────────────────
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'wz_type') {
+      document.getElementById('wz_existingUrlGroup').style.display = e.target.value === 'existing' ? 'block' : 'none';
+    }
+  });
+
+  async function runSetupWizardStep4() {
+    const type = document.getElementById('wz_type').value;
+    const mode = document.getElementById('wz_mode').value;
+    const resultEl = document.getElementById('wz_step4Result');
+    resultEl.textContent = 'Working…';
+    try {
+      await apiCall('/storage/settings', { method: 'POST', body: JSON.stringify({ storage_mode: mode, spreadsheet_mode: 'one_spreadsheet' }) });
+
+      let sheet;
+      if (type === 'new') {
+        sheet = await apiCall('/google/spreadsheets/create', { method: 'POST', body: JSON.stringify({ title: 'SupraLotto Personal Data' }) });
+      } else {
+        const url = document.getElementById('wz_existingUrl').value.trim();
+        if (!url) { resultEl.innerHTML = '<span style="color:var(--red)">Paste your Google Sheets URL first.</span>'; return; }
+        const check = await apiCall('/google/spreadsheets/connect-existing', { method: 'POST', body: JSON.stringify({ url, create_missing_worksheets: false }) });
+        if (check.needs_confirmation) {
+          const proceed = confirm(`This spreadsheet is missing required worksheets: ${check.missing_worksheets.join(', ')}. Create them now? (No existing worksheets or data will be touched.)`);
+          if (!proceed) { resultEl.innerHTML = '<span style="color:var(--text3)">Cancelled — no changes made.</span>'; return; }
+          sheet = await apiCall('/google/spreadsheets/connect-existing', { method: 'POST', body: JSON.stringify({ url, create_missing_worksheets: true }) });
+        } else {
+          sheet = check;
+        }
+      }
+      resultEl.innerHTML = `<span style="color:#2ecc71">✓ Spreadsheet ready: ${sheet.spreadsheet_name}</span>`;
+      document.getElementById('wz_migrationStep').style.display = 'block';
+    } catch (err) {
+      resultEl.innerHTML = `<span style="color:var(--red)">✗ ${err.message}</span>`;
+    }
+  }
+
+  async function runSetupWizardMigration() {
+    const el = document.getElementById('wz_migrationResult');
+    el.textContent = 'Migrating…';
+    try {
+      const r = await apiCall('/migration/excel-to-google', { method: 'POST' });
+      el.innerHTML = `✓ Found ${r.records_found}, uploaded ${r.records_uploaded}, skipped ${r.duplicates_skipped} duplicates, ${r.invalid_records} invalid, ${r.failed_records} failed.`;
+      finishWizard(r);
+    } catch (err) { el.innerHTML = `✗ ${err.message}`; }
+  }
+
+  function finishWizard(migrationSummary) {
+    const el = document.getElementById('wz_completion');
+    el.style.display = 'block';
+    el.innerHTML = `<div class="alert alert-success">
+      ✓ Google account connected · ✓ Spreadsheet ready · Storage mode selected<br>
+      ${migrationSummary ? `Records migrated: ${migrationSummary.records_uploaded} · Duplicates skipped: ${migrationSummary.duplicates_skipped} · Errors: ${migrationSummary.failed_records}<br>` : ''}
+      <button class="btn btn-outline btn-sm" style="width:auto;margin-top:8px" onclick="sgTab('connect')">✓ Done — View Google Account</button>
+    </div>`;
+    loadStorageOverview();
+  }
+
+  async function runMigrationFromSyncTab() {
+    const el = document.getElementById('sg_syncNowResult');
+    el.textContent = 'Working…';
+    try {
+      const r = await apiCall('/migration/excel-to-google', { method: 'POST' });
+      el.innerHTML = `✓ Uploaded ${r.records_uploaded} new record(s), skipped ${r.duplicates_skipped} already-synced duplicates.`;
+    } catch (err) { el.innerHTML = `✗ ${err.message}`; }
+  }
+
+  async function runMigrationFromMigrationTab() {
+    const el = document.getElementById('sg_migrationTabResult');
+    el.textContent = 'Migrating…';
+    try {
+      const r = await apiCall('/migration/excel-to-google', { method: 'POST' });
+      el.innerHTML = `✓ Found ${r.records_found} · Uploaded ${r.records_uploaded} · Duplicates skipped ${r.duplicates_skipped} · Invalid ${r.invalid_records} · Failed ${r.failed_records}<br>Started: ${r.started_at} · Completed: ${r.completed_at}`;
+    } catch (err) { el.innerHTML = `✗ ${err.message}`; }
+  }
+
+  function exportFiltered() {
+    const payload = {
+      type: document.getElementById('ex_type').value,
+      format: document.getElementById('ex_format').value,
+      start_date: document.getElementById('ex_start').value.trim(),
+      end_date: document.getElementById('ex_end').value.trim(),
+    };
+    fetch(API_BASE + '/export', {
+      credentials: 'include',
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    }).then(res => {
+      if (!res.ok) throw new Error('Export failed');
+      return res.blob();
+    }).then(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${payload.type}_export.${payload.format}`;
+      document.body.appendChild(a); a.click(); a.remove();
+    }).catch(err => alert('✗ ' + err.message));
+  }
+
+  // ── Login ────────────────────────────────────────
+  function openDashboard() {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    initDashboard();
+  }
+
+  async function doLogin() {
+    const input = document.getElementById('loginPass');
+    try {
+      await apiCall('/access/admin', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: document.getElementById('loginId').value.trim(),
+          password: input.value,
+        }),
+      });
+      input.value = '';
+      openDashboard();
+    } catch (err) {
+      document.getElementById('loginError').textContent = err.message;
+      input.value = '';
+      input.focus();
+    }
+  }
+
+  async function doLogout() {
+    try {
+      await apiCall('/access/admin', {method: 'DELETE', body: '{}'});
+      location.reload();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  apiCall('/access/admin').then(status => {
+    if (status.authenticated) openDashboard();
+  }).catch(err => {
+    document.getElementById('loginError').textContent = err.message;
+  });
+
+  // ── Panel switching ──────────────────────────────
+  function switchPanel(name, el) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+    const panel = document.getElementById('panel-' + name);
+    if (panel) panel.classList.add('active');
+    if (el) el.classList.add('active');
+    if (name === 'aiMemory' && typeof amTab === 'function') amTab('overview');
+    if (name === 'storageGoogle' && typeof sgTab === 'function') sgTab('overview');
+  }
+
+  // ── Staff form ──────────────────────────────────
+  function toggleStaffForm() {
+    const card = document.getElementById('staffFormCard');
+    card.style.display = card.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function saveStaff() {
+    const name  = document.getElementById('sf_name').value.trim();
+    const user  = document.getElementById('sf_user').value.trim();
+    const pass  = document.getElementById('sf_pass').value.trim();
+    const level = document.getElementById('sf_level').value;
+    if (!name || !user || !pass || !level) { alert('Please fill all fields.'); return; }
+    const tbody = document.getElementById('staffTableBody');
+    const levelLabels = { support:'Support', moderator:'Moderator', analyst:'Analyst', admin:'Admin' };
+    const permClass   = { support:'perm-support', moderator:'perm-moderator', analyst:'perm-analyst', admin:'perm-admin' };
+    const row = document.createElement('tr');
+    const today = new Date().toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'});
+    row.innerHTML = `<td><strong>${name}</strong></td><td style="font-family:monospace">${user}</td>
+      <td><span class="badge ${permClass[level]} badge">${levelLabels[level]}</span></td>
+      <td>${today}</td><td>Just now</td>
+      <td><span class="badge badge-green">Active</span></td>
+      <td><button class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">Deactivate</button></td>`;
+    tbody.appendChild(row);
+    document.getElementById('sf_name').value = '';
+    document.getElementById('sf_user').value = '';
+    document.getElementById('sf_pass').value = '';
+    document.getElementById('sf_level').value = '';
+    const s = document.getElementById('staffSuccess');
+    s.textContent = `✓ Staff account created: ${user} (${levelLabels[level]})`;
+    s.style.display = 'block';
+    setTimeout(() => { s.style.display = 'none'; toggleStaffForm(); }, 2500);
+  }
+
+  function saveSettings() {
+    const el = document.getElementById('settingsAlert');
+    if (el) { el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 2500); }
+    else alert('✓ Settings saved!');
+  }
+
+  function showAlert(msg) { alert(msg); }
+
+  // ── Dashboard init ───────────────────────────────
+  function initDashboard() {
+    // Timestamp
+    const now = new Date();
+    const ts = now.toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric',year:'numeric'})
+             + ' · ' + now.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('dashTimestamp').textContent = ts;
+
+    // Mini bar chart
+    const vals = [62, 75, 55, 80, 70, 85, 90];
+    const max  = Math.max(...vals);
+    const chart = document.getElementById('miniChart');
+    chart.innerHTML = vals.map(v =>
+      `<div class="bar bar-blue" style="height:${Math.round(v/max*100)}%"></div>`
+    ).join('');
+  }
+
+</script>
+</body>
+</html>

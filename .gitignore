@@ -1,0 +1,59 @@
+files.zip
+
+# Local Excel data (personal records — not committed to GitHub)
+storage/*.xlsx
+storage/backups/
+storage/recovery/
+storage/exports/
+storage/logs/
+storage/uploads/
+storage/memory/
+storage/oauth/
+
+# Google OAuth credentials — never commit these
+credentials.json
+client_secret*.json
+token.json
+tokens/
+secrets/
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Runtime secrets
+.env
+backend/.env
+backend/storage/oauth/
+backend/tokens/
+backend/secrets/
+
+# Generated Excel and database storage
+backend/storage/*.xlsx
+backend/storage/*.xls
+backend/storage/*.csv
+backend/storage/*.db
+backend/storage/*.sqlite
+backend/storage/*.sqlite3
+
+# Runtime-generated folders
+backend/storage/logs/
+backend/storage/memory/
+backend/storage/backups/
+backend/memory/backups/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local environment
+.DS_Store
+Thumbs.db
+
+# Cloudflare Worker / Wrangler tooling
+node_modules/
+.wrangler/
+worker-configuration.d.ts

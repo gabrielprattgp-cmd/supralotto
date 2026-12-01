@@ -1,0 +1,28 @@
+openpyxl>=3.1.2
+Flask>=3.0.0
+flask-cors>=4.0.0
+Werkzeug>=3.0.0
+
+# Optional Google Sheets integration (google_sheets/ package). Local Excel
+# storage works fully without these, but they're required if you plan to
+# use "Connect Google Account" in the admin panel.
+google-auth>=2.29.0
+google-auth-oauthlib>=1.2.0
+google-auth-httplib2>=0.2.0
+google-api-python-client>=2.126.0
+requests>=2.31.0
+python-dotenv>=1.0.1
+cryptography>=42.0.0
+
+# Production WSGI server (Render/Railway use this via Procfile; not needed
+# for local `python app.py`, which uses Flask's built-in dev server)
+gunicorn>=22.0.0
+
+# Neon PostgreSQL migration (backend/db/) — SQLAlchemy is the ORM/engine
+# layer; psycopg2-binary is the Postgres driver used when DATABASE_URL is
+# set (production/Neon). Falls back to Python's built-in sqlite3 (no extra
+# package needed) for local dev when DATABASE_URL is unset. Alembic drives
+# schema migrations (backend/alembic/).
+SQLAlchemy>=2.0.30
+alembic>=1.13.1
+psycopg2-binary>=2.9.9
