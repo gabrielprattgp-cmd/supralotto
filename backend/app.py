@@ -150,7 +150,8 @@ _allowed_origins = [o.strip() for o in os.environ.get(
 CORS(app, supports_credentials=True, origins=_allowed_origins)
 
 UPLOAD_DIR = STORAGE_DIR / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+if not USE_D1:
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # --------------------------------------------------------------------------
 # Module-level startup (runs whether launched via `python app.py` OR

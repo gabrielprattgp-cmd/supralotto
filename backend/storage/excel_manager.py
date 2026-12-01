@@ -53,8 +53,10 @@ from openpyxl.worksheet.worksheet import Worksheet
 # left unset, behavior is unchanged from before (repo-local folder — fine
 # for local dev, NOT fine for a production container without a disk).
 _env_data_dir = os.environ.get("SUPRALOTTO_DATA_DIR")
+_cloudflare_d1 = os.environ.get("SUPRALOTTO_D1", "").strip() == "1"
 STORAGE_DIR = Path(_env_data_dir).resolve() if _env_data_dir else Path(__file__).resolve().parent
-STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+if not _cloudflare_d1:
+    STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 BACKUP_DIR = STORAGE_DIR / "backups"
 RECOVERY_DIR = STORAGE_DIR / "recovery"
 LOG_DIR = STORAGE_DIR / "logs"
@@ -63,8 +65,9 @@ LOTTO_FILE = STORAGE_DIR / "lotto_results.xlsx"
 COLOR_GAMES_FILE = STORAGE_DIR / "color_games_results.xlsx"
 LEGACY_FILE = STORAGE_DIR / "legacy_results.xlsx"
 
-for _d in (STORAGE_DIR, BACKUP_DIR, RECOVERY_DIR, LOG_DIR):
-    _d.mkdir(parents=True, exist_ok=True)
+if not _cloudflare_d1:
+    for _d in (STORAGE_DIR, BACKUP_DIR, RECOVERY_DIR, LOG_DIR):
+        _d.mkdir(parents=True, exist_ok=True)
 
 # --------------------------------------------------------------------------
 # Logging
@@ -73,9 +76,10 @@ for _d in (STORAGE_DIR, BACKUP_DIR, RECOVERY_DIR, LOG_DIR):
 logger = logging.getLogger("supralotto.storage")
 if not logger.handlers:
     logger.setLevel(logging.INFO)
-    _fh = logging.FileHandler(LOG_DIR / "storage.log", encoding="utf-8")
-    _fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
-    logger.addHandler(_fh)
+    if not _cloudflare_d1:
+        _fh = logging.FileHandler(LOG_DIR / "storage.log", encoding="utf-8")
+        _fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+        logger.addHandler(_fh)
     _sh = logging.StreamHandler()
     _sh.setFormatter(logging.Formatter("[%(levelname)s] %(message)s"))
     logger.addHandler(_sh)

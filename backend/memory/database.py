@@ -27,15 +27,18 @@ STRATEGY_PERF_JSON = MEMORY_DIR / "strategy_performance.json"
 PICK_HISTORY_JSON = MEMORY_DIR / "intelligent_pick_history.json"
 MODEL_VERSIONS_JSON = MEMORY_DIR / "model_versions.json"
 
-for _d in (MEMORY_DIR, MEMORY_BACKUP_DIR):
-    _d.mkdir(parents=True, exist_ok=True)
+_cloudflare_d1 = os.environ.get("SUPRALOTTO_D1", "").strip() == "1"
+if not _cloudflare_d1:
+    for _d in (MEMORY_DIR, MEMORY_BACKUP_DIR):
+        _d.mkdir(parents=True, exist_ok=True)
 
 logger = logging.getLogger("supralotto.memory")
 if not logger.handlers:
     logger.setLevel(logging.INFO)
-    fh = logging.FileHandler(MEMORY_DIR / "memory.log", encoding="utf-8")
-    fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
-    logger.addHandler(fh)
+    if not _cloudflare_d1:
+        fh = logging.FileHandler(MEMORY_DIR / "memory.log", encoding="utf-8")
+        fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+        logger.addHandler(fh)
     sh = logging.StreamHandler()
     sh.setFormatter(logging.Formatter("[%(levelname)s] %(message)s"))
     logger.addHandler(sh)
