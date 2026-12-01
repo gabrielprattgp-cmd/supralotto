@@ -20,8 +20,8 @@
   "vars": {
     "SUPRALOTTO_D1": "1",
     "SUPRALOTTO_STAGING": "1",
-    "APP_BASE_URL": "https://supralotto-cloudflare-staging.pagesph.workers.dev",
-    "FRONTEND_URL": "https://supralotto-cloudflare-staging.pagesph.workers.dev",
-    "ALLOWED_ORIGINS": "https://supralotto-cloudflare-staging.pagesph.workers.dev"
+    "APP_BASE_URL": "https://supralotto-cloudflare-staging.epaymenttracker.workers.dev",
+    "FRONTEND_URL": "https://supralotto-cloudflare-staging.epaymenttracker.workers.dev",
+    "ALLOWED_ORIGINS": "https://supralotto-cloudflare-staging.epaymenttracker.workers.dev"
   }
 }

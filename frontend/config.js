@@ -10,7 +10,7 @@
  * at the repo root): leave this as an empty string. The browser then
  * calls relative paths like /api/google/status and /auth/google/connect,
  * which land on THIS SAME origin (e.g.
- * https://supralotto-app.pagesph.workers.dev) and are proxied
+ * https://supralotto-app.epaymenttracker.workers.dev) and are proxied
  * server-side to the Render backend by worker/index.js. This is required
  * for the Google session cookie to survive a full page reload — see
  * worker/index.js's header comment for why a cross-origin call breaks that.

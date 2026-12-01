@@ -34,7 +34,10 @@
   running staging API has been verified.
 - Added a GitHub Actions workflow to build and deploy this isolated staging
   Worker on pushes to `main`. It requires a repository Actions secret named
-  `CLOUDFLARE_API_TOKEN`; the workflow file has not been pushed to GitHub yet.
+  `CLOUDFLARE_API_TOKEN`.
+- The Cloudflare account's Workers subdomain is `epaymenttracker.workers.dev`.
+  Staging URLs must use `supralotto-cloudflare-staging.epaymenttracker.workers.dev`;
+  `pagesph.workers.dev` is not this account's Workers subdomain.
 - The Neon export and production secrets are not present in this workspace.
   Encrypted Google tokens require the same existing token-encryption key.
 - Background mastery tasks and local-file backup/restore need Cloudflare
