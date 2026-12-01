@@ -1,0 +1,51 @@
+name: Deploy SupraLotto Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - frontend/**
+      - worker/index.js
+      - .github/workflows/deploy-cloudflare-pages.yml
+
+permissions:
+  contents: read
+
+concurrency: supralotto-pages
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 6719ddad2bb317ff0a024f07adee0b4b
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Publish SupraLotto frontend and request routing
+        shell: bash
+        run: |
+          wrangler="$GITHUB_WORKSPACE/node_modules/.bin/wrangler"
+          mkdir -p "$RUNNER_TEMP/supralotto-pages/public"
+          cd "$RUNNER_TEMP/supralotto-pages"
+          git -C "$GITHUB_WORKSPACE" archive HEAD:frontend | tar -x -C public
+          rm -f public/worker.js public/wrangler.toml public/.assetsignore
+          cp "$GITHUB_WORKSPACE/worker/index.js" public/_worker.js
+
+          project_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/supralotto"
+          status=$(curl -sS -o project.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$project_url")
+          if [ "$status" = 404 ]; then
+            "$wrangler" pages project create supralotto --production-branch main
+            curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$project_url" -o project.json
+          elif [ "$status" != 200 ]; then
+            echo "Cloudflare Pages project lookup failed (HTTP $status)."
+            exit 1
+          fi
+          if ! jq -e '.success and .result.subdomain == "supralotto.pages.dev" and .result.production_branch == "main"' project.json >/dev/null; then
+            echo "The project must use supralotto.pages.dev and the main production branch."
+            exit 1
+          fi
+          "$wrangler" pages deploy public --project-name supralotto --branch main --commit-hash "$GITHUB_SHA"
