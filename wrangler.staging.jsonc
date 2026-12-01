@@ -5,6 +5,13 @@
   "main": "backend/worker.py",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["python_workers"],
+  "python_modules": {
+    "exclude": [
+      "**/*.pyc",
+      "**/__pycache__",
+      "googleapiclient/discovery_cache/documents/**"
+    ]
+  },
   "assets": {
     "directory": "./frontend",
     "binding": "ASSETS",
