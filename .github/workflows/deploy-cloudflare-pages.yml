@@ -35,17 +35,17 @@ jobs:
           rm -f public/worker.js public/wrangler.toml public/.assetsignore
           cp "$GITHUB_WORKSPACE/worker/index.js" public/_worker.js
 
-          project_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/supralotto"
+          project_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/supralottoph"
           status=$(curl -sS -o project.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$project_url")
           if [ "$status" = 404 ]; then
-            "$wrangler" pages project create supralotto --production-branch main
+            "$wrangler" pages project create supralottoph --production-branch main
             curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$project_url" -o project.json
           elif [ "$status" != 200 ]; then
             echo "Cloudflare Pages project lookup failed (HTTP $status)."
             exit 1
           fi
-          if ! jq -e '.success and .result.subdomain == "supralotto.pages.dev" and .result.production_branch == "main"' project.json >/dev/null; then
-            echo "The project must use supralotto.pages.dev and the main production branch."
+          if ! jq -e '.success and .result.subdomain == "supralottoph.pages.dev" and .result.production_branch == "main"' project.json >/dev/null; then
+            echo "The project must use supralottoph.pages.dev and the main production branch."
             exit 1
           fi
-          "$wrangler" pages deploy public --project-name supralotto --branch main --commit-hash "$GITHUB_SHA"
+          "$wrangler" pages deploy public --project-name supralottoph --branch main --commit-hash "$GITHUB_SHA"
