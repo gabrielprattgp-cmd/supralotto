@@ -950,7 +950,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
 
     <!-- STEP 2: AI SMART PICK FOR NEXT ROUND -->
     <div style="background:linear-gradient(135deg,rgba(124,92,252,.2),rgba(245,200,66,.1));border:1px solid rgba(124,92,252,.4);border-radius:var(--radius);margin:0 14px 6px;padding:14px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px">
         <div>
           <div style="font-size:10px;font-weight:700;color:var(--purple);letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:5px"><span style="width:6px;height:6px;background:var(--purple);border-radius:50%;display:inline-block;animation:blink 1.5s infinite"></span>Step 2 — AI Smart Pick</div>
           <div style="font-size:12px;color:var(--text2);margin-top:2px">Susunod na irerekomenda ng AI base sa iyong history</div>
@@ -5604,16 +5604,16 @@ async function runSmartAiPick(){
   if (CG_GAME_NAME !== CG_PULA_PUTI_NAME) {
     const renderComparisonCard = (title, subtitle, colorsForSet, fixedFirst = false) => {
       const section = document.createElement('section');
-      section.style.cssText = 'flex:1;min-width:0;padding:8px 4px;border:1px solid rgba(255,255,255,.14);border-radius:9px;background:rgba(255,255,255,.025)';
+      section.style.cssText = 'min-width:0;padding:16px 12px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.025)';
       const colorCards = colorsForSet.map((color, index) => {
         const isFixed = fixedFirst && index === 0;
-        return `<div style="flex:1;min-width:0;text-align:center"><div style="width:clamp(34px,10vw,54px);height:clamp(34px,10vw,54px);border-radius:50%;background:radial-gradient(circle at 40% 35%,${color.hex}60,${color.hex}22);border:2px solid ${isFixed?'#2ecc71':color.hex};display:flex;align-items:center;justify-content:center;font-size:21px;margin:0 auto">${color.icon}</div><div style="font-size:8px;color:${color.hex};font-weight:700;margin-top:3px">${color.name}</div><div style="font-size:7px;font-weight:800;color:${isFixed?'#2ecc71':'var(--text3)'}">${isFixed?'HOT PICK':fixedFirst?'AI PICK':'3/3 PICK'}</div></div>`;
+        return `<div style="flex:1;min-width:0;text-align:center"><div style="box-sizing:border-box;width:100%;max-width:54px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,${color.hex}60,${color.hex}22);border:2px solid ${isFixed?'#2ecc71':color.hex};display:flex;align-items:center;justify-content:center;font-size:21px;margin:0 auto">${color.icon}</div><div style="font-size:8px;color:${color.hex};font-weight:700;margin-top:3px">${color.name}</div><div style="font-size:7px;font-weight:800;color:${isFixed?'#2ecc71':'var(--text3)'}">${isFixed?'HOT PICK':fixedFirst?'AI PICK':'3/3 PICK'}</div></div>`;
       }).join('');
-      section.innerHTML = `<div style="font-size:10px;font-weight:800;text-align:center;color:var(--text)">${title}</div><div style="font-size:8px;color:var(--text3);text-align:center;min-height:22px;margin:2px 0 7px">${subtitle}</div><div style="display:flex;justify-content:center;gap:3px">${colorCards}</div>`;
+      section.innerHTML = `<div style="font-size:10px;font-weight:800;text-align:center;color:var(--text)">${title}</div><div style="font-size:8px;color:var(--text3);text-align:center;min-height:28px;line-height:1.5;margin:6px 0 14px">${subtitle}</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:10px">${colorCards}</div>`;
       return section;
     };
     const comparison = document.createElement('div');
-    comparison.style.cssText = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0 10px;align-items:stretch';
+    comparison.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin:16px 0 18px;align-items:stretch';
     comparison.append(
       renderComparisonCard('SET 1 · LEGACY', 'Hot Pick + 2 AI Picks', legacyPickCols, true),
       renderComparisonCard('SET 2 · STATISTICAL', 'Statistical 3-color ranking', pickCols),
