@@ -118,7 +118,8 @@ def _schedule_daily_color_master(user_id: str, platform: str, game_name: str, ro
 # gets bound. Excel becomes export-only when the DB is active (see
 # db/excel_export.py, called from services/result_pipeline.py).
 # --------------------------------------------------------------------------
-USE_DATABASE = bool(os.environ.get("DATABASE_URL", "").strip())
+USE_D1 = os.environ.get("SUPRALOTTO_D1", "").strip() == "1"
+USE_DATABASE = bool(os.environ.get("DATABASE_URL", "").strip()) or USE_D1
 if USE_DATABASE:
     from db import services as color_games
     from db.base import Base as _db_base
@@ -128,7 +129,8 @@ if USE_DATABASE:
     logger.info("[DATABASE] Excel is now export-only. Google integration (OAuth, spreadsheets, sync queue, "
                 "storage settings) now lives ONLY in Postgres — google_sheets/db.py no longer touches SQLite "
                 "when DATABASE_URL is set.")
-    _db_base.metadata.create_all(_db_get_engine())  # convenience for environments that haven't run `alembic upgrade head` yet — safe no-op if tables already exist
+    if not USE_D1:
+        _db_base.metadata.create_all(_db_get_engine())  # local/Postgres convenience; D1 uses checked-in migrations
     logger.info("[DATABASE] PostgreSQL-only fast startup — legacy Excel/Google migrations skipped.")
 else:
     color_games = color_games_excel
@@ -182,13 +184,14 @@ if _is_cloud_container and not os.environ.get("SUPRALOTTO_DATA_DIR"):
         APP_DB,
     )
 
-mem.initialize_memory_container()
+if not USE_D1:
+    mem.initialize_memory_container()
 if not POSTGRES_ONLY_MODE or not USE_DATABASE:
     initialize_excel_storage()
 if not POSTGRES_ONLY_MODE:
     from google_sheets import db as _gsdb
     _gsdb.initialize_db()
-if not mem.get_active_model_version():
+if not USE_D1 and not mem.get_active_model_version():
     mem.register_model_version("SupraLotto-IntelligentPick", "1.0", notes="Initial engine registration.")
 
 if not POSTGRES_ONLY_MODE:

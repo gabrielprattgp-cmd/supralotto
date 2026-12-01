@@ -1,0 +1,22 @@
+[project]
+name = "supralotto-cloudflare-staging"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "Flask>=3.0.0",
+  "flask-cors>=4.0.0",
+  "Werkzeug>=3.0.0",
+  "SQLAlchemy>=2.0.30",
+  "sqlalchemy-cloudflare-d1==0.4.1",
+  "openpyxl>=3.1.2",
+  "google-auth>=2.29.0",
+  "google-auth-oauthlib>=1.2.0",
+  "google-auth-httplib2>=0.2.0",
+  "google-api-python-client>=2.126.0",
+  "requests>=2.31.0",
+  "python-dotenv>=1.0.1",
+  "cryptography>=42.0.0",
+]
+
+[dependency-groups]
+dev = ["workers-py", "workers-runtime-sdk"]

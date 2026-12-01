@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import os
 
-if os.environ.get("DATABASE_URL", "").strip():
+if os.environ.get("DATABASE_URL", "").strip() or os.environ.get("SUPRALOTTO_D1", "").strip() == "1":
     from db import google_repository as _impl
 else:
     from . import db_sqlite as _impl

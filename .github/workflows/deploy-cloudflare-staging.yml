@@ -1,0 +1,33 @@
+name: Deploy SupraLotto Cloudflare staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install Wrangler for Python Workers
+        run: npm install --no-save --package-lock=false wrangler@4.127.1
+
+      - name: Select isolated staging Worker config
+        run: cp wrangler.staging.jsonc wrangler.jsonc
+
+      - name: Deploy staging Worker
+        run: uv run pywrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6719ddad2bb317ff0a024f07adee0b4b

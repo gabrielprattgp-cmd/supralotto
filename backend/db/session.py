@@ -38,8 +38,12 @@ def _normalize_database_url(raw: str) -> str:
 
 
 _raw_database_url = os.environ.get("DATABASE_URL", "").strip()
+_use_d1 = os.environ.get("SUPRALOTTO_D1", "").strip() == "1"
 
-if _raw_database_url:
+if _use_d1:
+    DATABASE_URL_EFFECTIVE = "cloudflare-d1://binding/DB"
+    DATABASE_BACKEND = "cloudflare_d1"
+elif _raw_database_url:
     DATABASE_URL_EFFECTIVE = _normalize_database_url(_raw_database_url)
     DATABASE_BACKEND = "postgresql"
 else:
@@ -65,7 +69,14 @@ SessionLocal: sessionmaker | None = None
 def get_engine() -> Engine:
     global _engine, SessionLocal
     if _engine is None:
-        _engine = create_engine(DATABASE_URL_EFFECTIVE, **_engine_kwargs)
+        if DATABASE_BACKEND == "cloudflare_d1":
+            from flask import request
+            from sqlalchemy_cloudflare_d1 import create_engine_from_binding
+
+            d1 = request.environ["workers.env"].DB
+            _engine = create_engine_from_binding(d1)
+        else:
+            _engine = create_engine(DATABASE_URL_EFFECTIVE, **_engine_kwargs)
         SessionLocal = sessionmaker(bind=_engine, autoflush=False, autocommit=False, future=True)
     return _engine
 

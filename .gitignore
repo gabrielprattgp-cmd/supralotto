@@ -21,6 +21,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.migration-tools/
 
 # Runtime secrets
 .env

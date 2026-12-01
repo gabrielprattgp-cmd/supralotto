@@ -11,6 +11,7 @@ performance metrics, model version, last sync date).
 from __future__ import annotations
 
 import shutil
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,9 @@ from .database import (
 
 def create_memory_backup() -> str | None:
     """Timestamped copy of memory.db, e.g. memory_backup_2026-07-14_201500.db."""
+    if os.environ.get("SUPRALOTTO_D1", "").strip() == "1":
+        # D1 is managed remotely; a local file copy would be empty and misleading.
+        return None
     if not MEMORY_DB.exists():
         return None
     ts = datetime.now().strftime("%Y-%m-%d_%H%M%S")
@@ -31,6 +35,8 @@ def create_memory_backup() -> str | None:
 
 
 def list_memory_backups() -> list[dict[str, Any]]:
+    if os.environ.get("SUPRALOTTO_D1", "").strip() == "1":
+        return []
     files = sorted(MEMORY_BACKUP_DIR.glob("memory_backup_*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
     return [
         {"filename": f.name, "path": str(f), "size_bytes": f.stat().st_size,
@@ -40,6 +46,8 @@ def list_memory_backups() -> list[dict[str, Any]]:
 
 
 def restore_memory_backup(filename: str, confirm: bool = False) -> str:
+    if os.environ.get("SUPRALOTTO_D1", "").strip() == "1":
+        raise RuntimeError("Local SQLite backup restore is unavailable in Cloudflare D1 mode.")
     if not confirm:
         raise ValueError("Restore requires explicit confirmation (confirm=True).")
     backup_path = MEMORY_BACKUP_DIR / filename

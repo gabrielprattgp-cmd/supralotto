@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "supralotto-cloudflare-staging",
+  "account_id": "6719ddad2bb317ff0a024f07adee0b4b",
+  "main": "backend/worker.py",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["python_workers"],
+  "assets": {
+    "directory": "./frontend",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "supralotto-migration-staging",
+      "database_id": "d913bae7-8d7c-4acb-b0ca-67d01dd9b4ec"
+    }
+  ],
+  "vars": {
+    "SUPRALOTTO_D1": "1",
+    "SUPRALOTTO_STAGING": "1",
+    "APP_BASE_URL": "https://supralotto-cloudflare-staging.pagesph.workers.dev",
+    "FRONTEND_URL": "https://supralotto-cloudflare-staging.pagesph.workers.dev",
+    "ALLOWED_ORIGINS": "https://supralotto-cloudflare-staging.pagesph.workers.dev"
+  }
+}
