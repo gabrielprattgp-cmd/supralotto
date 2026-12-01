@@ -317,7 +317,7 @@ def _enforce_site_access():
     path = request.path
     if request.method == "OPTIONS" or not path.startswith(("/api/", "/auth/")):
         return None
-    if path in {"/api/health", "/api/access/site", "/api/access/admin"}:
+    if path in {"/api/cloudflare-health", "/api/health", "/api/access/site", "/api/access/admin"}:
         return None
     admin_only = ("/api/admin/", "/api/backups", "/api/download/", "/api/legacy/",
                   "/api/memory/backups", "/api/migration/", "/api/init")
@@ -2270,7 +2270,7 @@ def admin_background_jobs_retry():
     limit = min(max(int(body.get("limit") or 20), 1), 100)
 
     from services import result_pipeline as rp
-    if os.environ.get("DATABASE_URL", "").strip():
+    if os.environ.get("DATABASE_URL", "").strip() or USE_D1:
         from db import services as color_games
     else:
         from storage import color_games_excel_storage as color_games

@@ -26,9 +26,9 @@
   ],
   "vars": {
     "SUPRALOTTO_D1": "1",
-    "SUPRALOTTO_STAGING": "1",
-    "APP_BASE_URL": "https://supralotto-cloudflare-staging.epaymenttracker.workers.dev",
-    "FRONTEND_URL": "https://supralotto-cloudflare-staging.epaymenttracker.workers.dev",
+    "SUPRALOTTO_STAGING": "0",
+    "APP_BASE_URL": "https://supralottoph.pages.dev",
+    "FRONTEND_URL": "https://supralottoph.pages.dev",
     "ALLOWED_ORIGINS": "https://supralotto-cloudflare-staging.epaymenttracker.workers.dev"
   }
 }

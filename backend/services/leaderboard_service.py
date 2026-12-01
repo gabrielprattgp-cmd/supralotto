@@ -27,7 +27,7 @@ _USERNAME_CACHE: dict[str, str] = {}
 
 
 def _use_database() -> bool:
-    return bool(os.environ.get("DATABASE_URL", "").strip())
+    return bool(os.environ.get("DATABASE_URL", "").strip()) or os.environ.get("SUPRALOTTO_D1") == "1"
 
 
 def _mask_username(username: Optional[str]) -> str:

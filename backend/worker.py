@@ -1,9 +1,4 @@
-"""Cloudflare Python Worker entry point for the isolated migration staging app.
-
-This is deliberately kept separate from the existing Render proxy Worker.
-The API should not be exposed as a cutover until Neon data and runtime secrets
-have been migrated and the routes have been verified on staging.
-"""
+"""Cloudflare Python API backed by the DB binding; served through Pages."""
 
 from __future__ import annotations
 
@@ -16,7 +11,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 os.environ["SUPRALOTTO_D1"] = "1"
-os.environ["SUPRALOTTO_STAGING"] = "1"
+os.environ["SUPRALOTTO_STAGING"] = "0"
 
 from flask import Response, jsonify, request  # noqa: E402
 from pyodide.ffi import run_sync  # noqa: E402
@@ -53,8 +48,16 @@ class WorkerSecretsMiddleware:
             return [body]
 
         app.secret_key = str(session_secret)
+        app.config["SESSION_COOKIE_SECURE"] = True
         for name in (
             "TOKEN_ENCRYPTION_KEY",
+            "SUPRALOTTO_SITE_PASSWORD",
+            "SUPRALOTTO_ADMIN_PASSWORD",
+            "SUPRALOTTO_ADMIN_ID",
+            "ADMIN_SECRET",
+            "GEMINI_API_KEY",
+            "APP_BASE_URL",
+            "FRONTEND_URL",
             "GOOGLE_CLIENT_ID",
             "GOOGLE_CLIENT_SECRET",
             "GOOGLE_REDIRECT_URI",
@@ -67,15 +70,16 @@ class WorkerSecretsMiddleware:
 
 
 @app.get("/__migration/health")
+@app.get("/api/cloudflare-health")
 def migration_health():
     """Read-only readiness probe; confirms the Worker can see its D1 binding."""
     try:
         env = request.environ["workers.env"]
         result = run_sync(env.DB.prepare("SELECT 1 AS ok").first())
-        return jsonify({"success": True, "staging": True, "d1": bool(result)})
+        return jsonify({"success": True, "staging": False, "d1": bool(result), "site_login_configured": bool(os.environ.get("SUPRALOTTO_SITE_PASSWORD"))})
     except Exception as exc:
         app.logger.exception("Cloudflare staging D1 health probe failed")
-        return jsonify({"success": False, "staging": True, "error": type(exc).__name__}), 503
+        return jsonify({"success": False, "staging": False, "error": type(exc).__name__}), 503
 
 
 @app.route("/", defaults={"path": ""})

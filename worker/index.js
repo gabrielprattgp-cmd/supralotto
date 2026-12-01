@@ -14,8 +14,8 @@
  * Secure.
  *
  * Routes:
- *   /api/*   -> https://supralotto-api.onrender.com/api/*   (JSON REST API)
- *   /auth/*  -> https://supralotto-api.onrender.com/auth/*  (Google OAuth start + callback)
+ *   /api/*   -> https://supralotto-cloudflare-staging.epaymenttracker.workers.dev/api/*   (JSON REST API)
+ *   /auth/*  -> https://supralotto-cloudflare-staging.epaymenttracker.workers.dev/auth/*  (Google OAuth start + callback)
  *   anything else -> static asset from frontend/ (env.ASSETS)
  *
  * Security / correctness notes:
@@ -44,7 +44,7 @@
  *     untouched.
  */
 
-const BACKEND = "https://supralotto-api.onrender.com";
+const BACKEND = "https://supralotto-cloudflare-staging.epaymenttracker.workers.dev";
 const BACKEND_HOST = new URL(BACKEND).host;
 
 // HTML pages that open (or ARE) an OAuth popup and need window.opener /

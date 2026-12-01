@@ -43,8 +43,9 @@ from storage.excel_manager import ExcelStorageError
 # storage). Checked independently here (not passed in from app.py) so this
 # module keeps working correctly if it's ever imported/used outside app.py
 # (e.g. a script, a test, a future worker process).
-if os.environ.get("DATABASE_URL", "").strip():
+if os.environ.get("DATABASE_URL", "").strip() or os.environ.get("SUPRALOTTO_D1") == "1":
     from db import services as color_storage
+    from db import services as lotto_storage
 else:
     from storage import color_games as color_storage
 
@@ -132,6 +133,13 @@ def _run_in_background(fn, *args, **kwargs) -> None:
     google_sheets/db.py get_connection()), so this is safe across threads;
     nothing here shares a live DB connection with the request thread.
     """
+    if os.environ.get("SUPRALOTTO_D1") == "1":
+        # Keep D1 work inside the active request; detached threads are unsupported.
+        try:
+            fn(*args, **kwargs)
+        except Exception:
+            logger.exception("Cloudflare post-save processing failed")
+        return
     threading.Thread(target=fn, args=args, kwargs=kwargs, daemon=True).start()
 
 
