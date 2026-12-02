@@ -1293,7 +1293,9 @@ def color_games_smart_pick():
                 base_scores[c] += sum(enabled_vals) / len(enabled_vals)
         cg_fired_techniques = [f for f in fired_techniques if f.startswith(CG_ENABLED_LABELS)]
 
-        combination_sets, exact_metrics = rank_color_combinations(history, color_ids)
+        # Bound the costly walk-forward replay on Python Workers.
+        ranking_history = history[-80:] if USE_D1 else history
+        combination_sets, exact_metrics = rank_color_combinations(ranking_history, color_ids)
         picks = combination_sets[0]
         intelligent_picker_total = base_scores
         ranked_intelligent = sorted(color_ids, key=base_scores.__getitem__, reverse=True)
