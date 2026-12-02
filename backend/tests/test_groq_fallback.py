@@ -38,6 +38,14 @@ class GroqFallbackTests(unittest.TestCase):
         self.assertEqual((picks, status), (["R", "B", "G"], "groq_ready"))
         self.assertEqual(mock_urlopen.call_count, 2)
 
+    @patch("services.gemini_color_picker._generate_gemini_color_pick", return_value=(None, "gemini_http_429"))
+    @patch("services.gemini_color_picker.urlopen", side_effect=HTTPError("url", 404, "missing", {}, None))
+    def test_both_provider_failures_are_reported(self, _urlopen, _gemini):
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test", "GROQ_MODEL": "openai/gpt-oss-120b", "SUPRALOTTO_D1": "0"}):
+            picks, status = generate_gemini_color_pick("user", self.history, self.colors)
+        self.assertIsNone(picks)
+        self.assertEqual(status, "gemini_http_429;groq_http_404")
+
 
 if __name__ == "__main__":
     unittest.main()

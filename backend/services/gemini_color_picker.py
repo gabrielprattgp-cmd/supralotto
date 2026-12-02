@@ -138,6 +138,9 @@ def _generate_gemini_color_pick(
             while len(_cache) > _CACHE_LIMIT:
                 _cache.popitem(last=False)
         return normalized, "ready"
+    except HTTPError as exc:
+        logger.warning("Gemini API returned HTTP %s", exc.code)
+        return None, f"gemini_http_{exc.code}"
     except Exception as exc:
         logger.warning("Gemini color suggestion unavailable: %s", type(exc).__name__)
         return None, "gemini_exception"
@@ -148,12 +151,16 @@ def generate_gemini_color_pick(user_id, history, color_ids):
     colors, status = _generate_gemini_color_pick(user_id, history, color_ids)
     if status == "ready":
         return colors, "ready"
+    # Preserve both outcomes for the UI; the final Groq error previously
+    # concealed the actual Gemini failure that caused fallback to run.
+    def failed(groq_status):
+        return None, f"{status};{groq_status}"
     key = os.environ.get("GROQ_API_KEY", "").strip()
     if not key:
-        return None, f"{status}_groq_not_configured"
+        return failed("groq_not_configured")
     rows = [row.get("dice", []) for row in history[-100:] if len(row.get("dice", [])) == 3]
     if not rows:
-        return None, "unavailable"
+        return failed("groq_no_history")
     replacement_model = "openai/gpt-oss-120b"
     configured_model = os.environ.get("GROQ_MODEL", replacement_model).strip()
     # These models were retired for free/developer accounts. A previously
@@ -191,14 +198,14 @@ def generate_gemini_color_pick(user_id, history, color_ids):
                 body["model"] = replacement_model
                 continue
             logger.warning("Groq API returned HTTP %s for model %s", status_code, body["model"])
-            return None, f"groq_http_{status_code}"
+            return failed(f"groq_http_{status_code}")
         values = json.loads(result["choices"][0]["message"]["content"]).get("colors")
         if not isinstance(values, list) or len(values) != 3 or not all(isinstance(x, str) for x in values):
-            return None, "groq_invalid_response"
+            return failed("groq_invalid_response")
         colors = [x.strip().upper() for x in values]
         if len(set(colors)) != 3 or any(x not in color_ids for x in colors):
-            return None, "groq_invalid_colors"
+            return failed("groq_invalid_colors")
         return colors, "groq_ready"
     except Exception as exc:
         logger.warning("Groq suggestion unavailable: %s", type(exc).__name__)
-        return None, "groq_exception"
+        return failed("groq_exception")
