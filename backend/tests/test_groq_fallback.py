@@ -46,6 +46,18 @@ class GroqFallbackTests(unittest.TestCase):
         self.assertIsNone(picks)
         self.assertEqual(status, "gemini_http_429;groq_http_404")
 
+    @patch("services.gemini_color_picker._generate_gemini_color_pick", return_value=(None, "gemini_http_429"))
+    @patch("services.gemini_color_picker.urlopen")
+    def test_groq_success_keeps_gemini_failure_visible(self, mock_urlopen, _gemini):
+        response = unittest.mock.MagicMock()
+        response.status = 200
+        response.read.return_value = json.dumps({"choices": [{"message": {"content": '{"colors":["R","B","G"]}'}}]}).encode()
+        mock_urlopen.return_value.__enter__.return_value = response
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test", "GROQ_MODEL": "openai/gpt-oss-120b", "SUPRALOTTO_D1": "0"}):
+            picks, source, gemini_reason = generate_gemini_color_pick(
+                "user", self.history, self.colors, include_diagnostics=True)
+        self.assertEqual((picks, source, gemini_reason), (["R", "B", "G"], "groq_ready", "gemini_http_429"))
+
 
 if __name__ == "__main__":
     unittest.main()

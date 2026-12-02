@@ -125,12 +125,12 @@ def _generate_gemini_color_pick(
             or any(not isinstance(color, str) for color in colors)
         ):
             logger.warning("Gemini returned a malformed color pick")
-            return None, "unavailable"
+            return None, "gemini_invalid_response"
 
         normalized = [color.strip().upper() for color in colors]
         if len(set(normalized)) != 3 or any(color not in color_ids for color in normalized):
             logger.warning("Gemini returned invalid or duplicate colors")
-            return None, "unavailable"
+            return None, "gemini_invalid_colors"
 
         with _cache_lock:
             _cache[cache_key] = (time.monotonic(), normalized)
@@ -146,15 +146,19 @@ def _generate_gemini_color_pick(
         return None, "gemini_exception"
 
 
-def generate_gemini_color_pick(user_id, history, color_ids):
+def generate_gemini_color_pick(user_id, history, color_ids, *, include_diagnostics=False):
     """Use Gemini first, then a separately labelled Groq suggestion."""
     colors, status = _generate_gemini_color_pick(user_id, history, color_ids)
+    def package_result(picks, source_status, gemini_reason=status):
+        if include_diagnostics:
+            return picks, source_status, gemini_reason
+        return picks, source_status
     if status == "ready":
-        return colors, "ready"
+        return package_result(colors, "ready")
     # Preserve both outcomes for the UI; the final Groq error previously
     # concealed the actual Gemini failure that caused fallback to run.
     def failed(groq_status):
-        return None, f"{status};{groq_status}"
+        return package_result(None, f"{status};{groq_status}")
     key = os.environ.get("GROQ_API_KEY", "").strip()
     if not key:
         return failed("groq_not_configured")
@@ -205,7 +209,7 @@ def generate_gemini_color_pick(user_id, history, color_ids):
         colors = [x.strip().upper() for x in values]
         if len(set(colors)) != 3 or any(x not in color_ids for x in colors):
             return failed("groq_invalid_colors")
-        return colors, "groq_ready"
+        return package_result(colors, "groq_ready")
     except Exception as exc:
         logger.warning("Groq suggestion unavailable: %s", type(exc).__name__)
         return failed("groq_exception")

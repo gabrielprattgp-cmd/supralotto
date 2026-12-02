@@ -1329,12 +1329,13 @@ def color_games_smart_pick():
         "[SMART PICK] user=%s rounds=%s maturity=%s unified_picks=%s",
         uid, n, maturity_label, picks,
     )
-    gemini_pick, gemini_status = (None, "not_applicable")
+    gemini_pick, gemini_status, gemini_provider_status = (None, "not_applicable", "not_applicable")
     if not is_two_color_game:
-        gemini_pick, gemini_status = generate_gemini_color_pick(uid, history, tuple(color_ids))
+        gemini_pick, gemini_status, gemini_provider_status = generate_gemini_color_pick(
+            uid, history, tuple(color_ids), include_diagnostics=True)
     return ok({
         "picks": picks,
-        **({} if is_two_color_game else {"combination_sets": combination_sets, "exact_metrics": exact_metrics, "gemini_pick": gemini_pick, "gemini_status": gemini_status}),
+        **({} if is_two_color_game else {"combination_sets": combination_sets, "exact_metrics": exact_metrics, "gemini_pick": gemini_pick, "gemini_status": gemini_status, "gemini_provider_status": gemini_provider_status}),
         "streak_color": streak_color,
         "streak_count": streak_count,
         "sources": ["intelligent", "intelligent", "intelligent"],
@@ -1344,7 +1345,7 @@ def color_games_smart_pick():
         "evaluated_picks": evaluated,
         "color_scores": {color: round(scores[color] * 100, 2) for color in color_ids},
         "signals": ["color_movement", "position_transition", "recent_momentum", "absence_gap", "historical_pick_accuracy"],
-        "storage": "postgresql" if USE_DATABASE else "local",
+        "storage": "cloudflare_d1" if USE_D1 else "postgresql" if USE_DATABASE else "local",
         "daily_master": daily_master,
         "auto_optimized": n >= BACKTEST_MIN_ROUNDS and not USE_D1,
         "optimized_strategy": best_preset_name,
