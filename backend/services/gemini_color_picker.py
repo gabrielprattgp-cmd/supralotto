@@ -27,7 +27,7 @@ _cache: OrderedDict[tuple[str, str, str], tuple[float, list[str]]] = OrderedDict
 _cache_lock = threading.Lock()
 
 
-def generate_gemini_color_pick(
+def _generate_gemini_color_pick(
     user_id: str,
     history: list[dict[str, Any]],
     color_ids: tuple[str, ...],
@@ -143,4 +143,46 @@ def generate_gemini_color_pick(
         return normalized, "ready"
     except Exception as exc:
         logger.warning("Gemini color suggestion unavailable: %s", type(exc).__name__)
+        return None, "unavailable"
+
+
+def generate_gemini_color_pick(user_id, history, color_ids):
+    """Use Gemini first, then a separately labelled Groq suggestion."""
+    colors, status = _generate_gemini_color_pick(user_id, history, color_ids)
+    if status == "ready":
+        return colors, "ready"
+    key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not key:
+        return None, status
+    rows = [row.get("dice", []) for row in history[-100:] if len(row.get("dice", [])) == 3]
+    if not rows:
+        return None, "unavailable"
+    body = {"model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            "messages": [{"role": "system", "content": "Analyze past color draws independently and suggest three distinct valid colors. Return JSON only with a colors array. Past results do not guarantee future outcomes."},
+                         {"role": "user", "content": json.dumps({"color_ids": color_ids, "draws": rows})}],
+            "temperature": 0.7, "response_format": {"type": "json_object"}}
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
+    try:
+        if os.environ.get("SUPRALOTTO_D1") == "1":
+            from js import fetch, Object
+            from pyodide.ffi import run_sync, to_js
+            response = run_sync(fetch(url, to_js({"method": "POST", "headers": headers, "body": json.dumps(body)}, dict_converter=Object.fromEntries)))
+            if not response.ok:
+                logger.warning("Groq API returned HTTP %s", response.status)
+                return None, "unavailable"
+            result = json.loads(str(run_sync(response.text())))
+        else:
+            req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+            with urlopen(req, timeout=12) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        values = json.loads(result["choices"][0]["message"]["content"]).get("colors")
+        if not isinstance(values, list) or len(values) != 3 or not all(isinstance(x, str) for x in values):
+            return None, "unavailable"
+        colors = [x.strip().upper() for x in values]
+        if len(set(colors)) != 3 or any(x not in color_ids for x in colors):
+            return None, "unavailable"
+        return colors, "groq_ready"
+    except Exception as exc:
+        logger.warning("Groq suggestion unavailable: %s", type(exc).__name__)
         return None, "unavailable"

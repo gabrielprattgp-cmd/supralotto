@@ -5503,7 +5503,7 @@ async function runSmartAiPick(){
   picks = picks.slice(0,3);
   const isColorGamesMode = CG_GAME_NAME !== CG_PULA_PUTI_NAME;
   const geminiCandidate = Array.isArray(serverSmartPick.gemini_pick) ? serverSmartPick.gemini_pick.map(id=>String(id).trim().toUpperCase()) : [];
-  const useGeminiPick = isColorGamesMode && serverSmartPick.gemini_status === 'ready' && geminiCandidate.length === 3 && new Set(geminiCandidate).size === 3 && geminiCandidate.every(id=>activeIds.has(id));
+  const useGeminiPick = isColorGamesMode && ['ready','groq_ready'].includes(serverSmartPick.gemini_status) && geminiCandidate.length === 3 && new Set(geminiCandidate).size === 3 && geminiCandidate.every(id=>activeIds.has(id));
   const set2Picks = [...picks];
   const legacyHotPick = activePalette.slice().sort((a,b) =>
     (Number(stats?.last5Freq?.[b.id]) || 0) - (Number(stats?.last5Freq?.[a.id]) || 0) ||
@@ -5525,7 +5525,7 @@ async function runSmartAiPick(){
   }
   reasons = [
     `🧠 ${serverSmartPick.model_stage || 'Learning'} model · ${serverSmartPick.rounds_learned || cgHistory.length} rounds learned`,
-    useGeminiPick ? 'Gemini standalone suggestion is shown in Set 3' : combinationSets.length ? 'Statistical Set 2 ranking' : 'Three ranked color picks',
+    useGeminiPick ? (serverSmartPick.gemini_status==='groq_ready'?'Groq fallback suggestion is shown in Set 3':'Gemini standalone suggestion is shown in Set 3') : combinationSets.length ? 'Statistical Set 2 ranking' : 'Three ranked color picks',
   ];
   if (serverSmartPick.daily_master && serverSmartPick.daily_master.status !== 'not_applicable') {
     const dm=serverSmartPick.daily_master;
@@ -5574,7 +5574,7 @@ async function runSmartAiPick(){
   console.log('[SMART PICK] Final picks:', picks.map(normalizeColor).join(', '));
 
   const exact = serverSmartPick.exact_metrics;
-  lastAiPick={tracking:exact?.tracking,picks:[...legacyPicks],exactPicks:isColorGamesMode?[...set2Picks]:null,set3Picks:[...set3Picks],set2Source:'statistical',set3Source:useGeminiPick?'gemini':'unavailable',structuredPicks,stratLabel:isColorGamesMode?'Fixed Hot Pick + 2 Intelligent AI Picks':`${serverSmartPick.model_stage || 'Adaptive'} Movement`,winPct,streakReserved:isColorGamesMode?legacyHotPick:reservedStreak};
+  lastAiPick={tracking:exact?.tracking,picks:[...legacyPicks],exactPicks:isColorGamesMode?[...set2Picks]:null,set3Picks:[...set3Picks],set2Source:'statistical',set3Source:useGeminiPick?(serverSmartPick.gemini_status==='groq_ready'?'groq':'gemini'):'unavailable',structuredPicks,stratLabel:isColorGamesMode?'Fixed Hot Pick + 2 Intelligent AI Picks':`${serverSmartPick.model_stage || 'Adaptive'} Movement`,winPct,streakReserved:isColorGamesMode?legacyHotPick:reservedStreak};
   const panel=document.getElementById('aiNextPick');if(!panel)return;
   const pickCols=set2Picks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id));
   const legacyPickCols=legacyPicks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id));
@@ -5631,7 +5631,7 @@ async function runSmartAiPick(){
     comparison.append(
       renderComparisonCard('SET 1 · LEGACY', 'Hot Pick + 2 AI Picks', legacyPickCols, true),
       renderComparisonCard('SET 2 · STATISTICAL', 'Statistical 3-color ranking', pickCols),
-      renderComparisonCard(useGeminiPick ? 'SET 3 · GEMINI' : 'SET 3 · WAITING', useGeminiPick ? 'Standalone Gemini pick from draw history' : 'Available when Gemini pick is ready', set3Picks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id)).filter(Boolean)),
+      renderComparisonCard(useGeminiPick ? (serverSmartPick.gemini_status==='groq_ready'?'SET 3 · GROQ':'SET 3 · GEMINI') : 'SET 3 · WAITING', useGeminiPick ? 'Independent AI pick from draw history' : 'Available when AI pick is ready', set3Picks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id)).filter(Boolean)),
     );
     const oldPickCards = panel.children[3];
     const oldAlternates = panel.children[4];
@@ -5644,7 +5644,7 @@ async function runSmartAiPick(){
     // All three counters use the same saved rounds; Set 3 is the standalone Gemini output.
     // All counters share rounds that have predictions for all three sets and a ready Gemini result.
     const comparableRows = comparisonRows.filter(entry =>
-      entry.set3_source === 'gemini' &&
+      ['gemini','groq'].includes(entry.set3_source) &&
       ['set1','set2','set3'].every(key => Array.isArray(entry[key]) && entry[key].length === 3)
     );
     const rounds = comparableRows.length;
@@ -5662,7 +5662,7 @@ async function runSmartAiPick(){
     scoreboard.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 0 9px;text-align:center;font-size:9px';
     const pct = (hits, n) => n ? `${(100*hits/n).toFixed(1)}%` : '0.0%';
     const scoreCard = (name, winCount, twoCount, threeCount, triples) => `<div style="padding:7px 3px;background:var(--surface2);border-radius:6px"><strong>${name}</strong><div style="margin-top:4px">${winCount}/${rounds} (${pct(winCount,rounds)})</div><div style="color:var(--text3)">Rounds with at least 1 matching color</div><div style="margin-top:4px">${twoCount}/${rounds} (${pct(twoCount,rounds)})</div><div style="color:var(--text3)">Rounds matching exactly 2 colors</div><div style="margin-top:4px">${threeCount}/${rounds} (${pct(threeCount,rounds)})</div><div style="color:var(--text3)">Rounds matching all 3 colors</div><div style="margin-top:4px">${triples}/${tripleRows.length} (${pct(triples,tripleRows.length)})</div><div style="color:var(--text3)">Triple-same color hits</div></div>`;
-    scoreboard.innerHTML = `<div style="grid-column:1/-1;padding:5px;background:var(--surface2);border-radius:6px"><strong>${rounds}</strong> same comparison rounds · <strong>${tripleRows.length}</strong> triple-same outcomes in those rounds</div>${scoreCard('SET 1 LEGACY',set1Wins,exactTwoHits('set1'),set1Three,set1Triples)}${scoreCard('SET 2 STATISTICAL',set2Wins,exactTwoHits('set2'),set2Three,set2Triples)}${scoreCard('SET 3 GEMINI',set3Wins,exactTwoHits('set3'),set3Three,set3Triples)}<div style="grid-column:1/-1;color:var(--text3);font-size:8px">One round is one win if at least one selected color appears. Set 3 is Gemini's standalone output; triple-same hit means the set includes the color shown on all three dice.</div>`;
+    scoreboard.innerHTML = `<div style="grid-column:1/-1;padding:5px;background:var(--surface2);border-radius:6px"><strong>${rounds}</strong> same comparison rounds · <strong>${tripleRows.length}</strong> triple-same outcomes in those rounds</div>${scoreCard('SET 1 LEGACY',set1Wins,exactTwoHits('set1'),set1Three,set1Triples)}${scoreCard('SET 2 STATISTICAL',set2Wins,exactTwoHits('set2'),set2Three,set2Triples)}${scoreCard('SET 3 AI',set3Wins,exactTwoHits('set3'),set3Three,set3Triples)}<div style="grid-column:1/-1;color:var(--text3);font-size:8px">One round is one win if at least one selected color appears. Set 3 uses Gemini or Groq; triple-same hit means the set includes the color shown on all three dice.</div>`;
     const metricPanel = [...panel.children].find(child => child.textContent.includes('Exact 3/3 performance'));
     if (metricPanel) panel.insertBefore(scoreboard, metricPanel);
   }

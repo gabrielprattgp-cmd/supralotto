@@ -56,6 +56,8 @@ class WorkerSecretsMiddleware:
             "SUPRALOTTO_ADMIN_ID",
             "ADMIN_SECRET",
             "GEMINI_API_KEY",
+            "GROQ_API_KEY",
+            "GROQ_MODEL",
             "APP_BASE_URL",
             "FRONTEND_URL",
             "GOOGLE_CLIENT_ID",
