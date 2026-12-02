@@ -2285,6 +2285,8 @@ async function _loadColorGameHistoryImpl(){
     .filter(Boolean)
     .sort((a, b) => new Date(a.ts) - new Date(b.ts))
     .map((e, i) => ({ ...e, round: i + 1 }));
+  // Start suggestions before optional dashboard renderers can interrupt loading.
+  if (cgHistory.length) runSmartAiPick().catch(error => console.error('[SMART PICK]', error));
   renderCgHistory();
   renderPatternTracker();
   renderCgHotCold();
@@ -2300,7 +2302,7 @@ async function _loadColorGameHistoryImpl(){
   // immediately after every point cgHistory changes: initial load, after
   // save, after delete/clear, and after Sync Now/backfill (all of which
   // already call loadColorGameHistory()/initCgHistory()).
-  if (typeof runSmartAiPick === 'function' && cgHistory.length) runSmartAiPick();
+  // Smart Pick was started immediately after the history was mapped.
 
   // BUG FIX: "Recent Win Records" / "Total games played" both used to read
   // stale/empty state after a refresh — win records because they lived only
@@ -5439,17 +5441,28 @@ async function runSmartAiPick(){
   // reconciliation prevents a stale/delayed server response from replacing
   // the current streak with an intelligent candidate.
   const normalizeColor = id => String(id || '').trim().toLowerCase();
+  const statusPanel=document.getElementById('aiNextPick');
+  const setPickStatus=message=>{
+    if(!statusPanel)return;
+    statusPanel.replaceChildren();
+    const status=document.createElement('div');
+    status.style.cssText='padding:16px;text-align:center;font-size:12px;line-height:1.6';
+    status.textContent=message;
+    statusPanel.appendChild(status);
+  };
+  setPickStatus('Awtomatikong kinukuha ang suggestions mula sa saved history...');
   const stats=buildColorStats();
   let confidence=0,reasons=[];
   let serverSmartPick;
   try {
     serverSmartPick = await ssApiCall(
       '/color-games/smart-pick?platform=' + encodeURIComponent(CG_PLATFORM) +
-      '&game_name=' + encodeURIComponent(CG_GAME_NAME)
+      '&game_name=' + encodeURIComponent(CG_GAME_NAME), {timeoutMs:60000}
     );
   } catch (error) {
     if(requestSequence!==_smartPickRequestSequence)return;
     console.error('[SMART PICK] Server generation failed', error);
+    setPickStatus('Hindi makuha ang suggestions: ' + error.message);
     showToast('Hindi makuha ang Smart Pick mula sa server. Subukan ulit.');
     return;
   }
@@ -5457,6 +5470,7 @@ async function runSmartAiPick(){
   if(requestSequence!==_smartPickRequestSequence)return;
   if (!serverSmartPick || !Array.isArray(serverSmartPick.picks) || serverSmartPick.picks.length !== 3) {
     console.error('[SMART PICK] Invalid server response', serverSmartPick);
+    setPickStatus('Hindi kumpleto ang Smart Pick response ng server.');
     showToast('Invalid ang Smart Pick response ng server.');
     return;
   }

@@ -74,6 +74,10 @@ def _schedule_daily_color_master(user_id: str, platform: str, game_name: str, ro
     this nightly-style refresh updates the AI memory/pattern aggregates in the
     background so the next day's picks start with a fully refreshed model.
     """
+    if os.environ.get("SUPRALOTTO_D1") == "1":
+        # Workers cannot spawn detached Python threads. Smart Pick already
+        # computes its recommendations from persisted history below.
+        return {"status": "not_applicable", "reason": "background_threads_unsupported"}
     day = datetime.now(timezone.utc).date().isoformat()
     key = (user_id, game_name)
     with _COLOR_MASTER_LOCK:
