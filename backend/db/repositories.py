@@ -58,7 +58,7 @@ class ColorGameResultRepository:
     def list(self, *, user_id: Optional[str] = None, platform: Optional[str] = None,
               game_name: Optional[str] = None, result_category: Optional[str] = None,
               start_date: Optional[str] = None, end_date: Optional[str] = None,
-              include_deleted: bool = False) -> list[m.ColorGameResult]:
+              include_deleted: bool = False, limit: Optional[int] = None) -> list[m.ColorGameResult]:
         stmt = select(m.ColorGameResult)
         if not include_deleted:
             stmt = stmt.where(m.ColorGameResult.status != "Deleted")
@@ -87,6 +87,8 @@ class ColorGameResultRepository:
             m.ColorGameResult.result_time.desc(),
             m.ColorGameResult.created_at.desc(),
         )
+        if limit is not None:
+            stmt = stmt.limit(limit)
         return list(self.session.execute(stmt).scalars().all())
 
     def update(self, record_id: str, updates: dict[str, Any]) -> bool:

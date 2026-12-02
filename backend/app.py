@@ -622,6 +622,7 @@ def color_games_smart_pick():
         platform=request.args.get("platform", "Casino Plus"),
         game_name=request.args.get("game_name", "Color Games"),
         user_id=uid,
+        **({"limit": 100} if USE_D1 else {}),
     )
     if not rows:
         return fail("Save at least one Color Game result before generating a Smart Pick.", 404)

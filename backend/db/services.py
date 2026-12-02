@@ -204,13 +204,13 @@ def save_color_game_result(data: dict[str, Any], result_sheet: Optional[str] = N
 def get_color_game_results(platform: Optional[str] = None, game_name: Optional[str] = None,
                             start_date: Optional[str] = None, end_date: Optional[str] = None,
                             result_sheet: Optional[str] = None, include_deleted: bool = False,
-                            user_id: Optional[str] = None) -> list[dict[str, Any]]:
+                            user_id: Optional[str] = None, limit: Optional[int] = None) -> list[dict[str, Any]]:
     with get_session() as session:
         repo = ColorGameResultRepository(session)
         rows = repo.list(
             user_id=user_id, platform=platform, game_name=game_name,
             result_category=result_sheet, start_date=start_date, end_date=end_date,
-            include_deleted=include_deleted,
+            include_deleted=include_deleted, limit=limit,
         )
         logger.info("[COLOR READ][DB] User ID: %s", user_id)
         logger.info("[COLOR READ][DB] Records returned: %s", len(rows))
