@@ -111,7 +111,7 @@ def _generate_gemini_color_pick(
             response_text = str(run_sync(response.text()))
             if not response.ok:
                 logger.warning("Gemini API returned HTTP %s", response.status)
-                return None, "unavailable"
+                return None, f"gemini_http_{response.status}"
             result = json.loads(response_text)
         else:
             with urlopen(request, timeout=12) as response:
@@ -140,7 +140,7 @@ def _generate_gemini_color_pick(
         return normalized, "ready"
     except Exception as exc:
         logger.warning("Gemini color suggestion unavailable: %s", type(exc).__name__)
-        return None, "unavailable"
+        return None, "gemini_exception"
 
 
 def generate_gemini_color_pick(user_id, history, color_ids):
@@ -150,7 +150,7 @@ def generate_gemini_color_pick(user_id, history, color_ids):
         return colors, "ready"
     key = os.environ.get("GROQ_API_KEY", "").strip()
     if not key:
-        return None, status
+        return None, f"{status}_groq_not_configured"
     rows = [row.get("dice", []) for row in history[-100:] if len(row.get("dice", [])) == 3]
     if not rows:
         return None, "unavailable"
@@ -167,7 +167,7 @@ def generate_gemini_color_pick(user_id, history, color_ids):
             response = run_sync(fetch(url, to_js({"method": "POST", "headers": headers, "body": json.dumps(body)}, dict_converter=Object.fromEntries)))
             if not response.ok:
                 logger.warning("Groq API returned HTTP %s", response.status)
-                return None, "unavailable"
+                return None, f"groq_http_{response.status}"
             result = json.loads(str(run_sync(response.text())))
         else:
             req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
@@ -175,11 +175,11 @@ def generate_gemini_color_pick(user_id, history, color_ids):
                 result = json.loads(response.read().decode("utf-8"))
         values = json.loads(result["choices"][0]["message"]["content"]).get("colors")
         if not isinstance(values, list) or len(values) != 3 or not all(isinstance(x, str) for x in values):
-            return None, "unavailable"
+            return None, "groq_invalid_response"
         colors = [x.strip().upper() for x in values]
         if len(set(colors)) != 3 or any(x not in color_ids for x in colors):
-            return None, "unavailable"
+            return None, "groq_invalid_colors"
         return colors, "groq_ready"
     except Exception as exc:
         logger.warning("Groq suggestion unavailable: %s", type(exc).__name__)
-        return None, "unavailable"
+        return None, "groq_exception"

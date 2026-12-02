@@ -5667,7 +5667,7 @@ async function runSmartAiPick(){
     comparison.append(
       renderComparisonCard('SET 1 · LEGACY', 'Hot Pick + 2 AI Picks', legacyPickCols, true),
       renderComparisonCard('SET 2 · HYBRID', useGeminiPick ? 'Legacy + statistical + AI' : 'Statistical fallback · AI unavailable', pickCols),
-      renderComparisonCard(useGeminiPick ? (serverSmartPick.gemini_status==='groq_ready'?'SET 3 · GROQ':'SET 3 · GEMINI') : 'SET 3 · WAITING', useGeminiPick ? 'Independent AI pick from draw history' : 'Available when AI pick is ready', set3Picks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id)).filter(Boolean)),
+      renderComparisonCard(useGeminiPick ? (serverSmartPick.gemini_status==='groq_ready'?'SET 3 · GROQ':'SET 3 · GEMINI') : 'SET 3 · UNAVAILABLE', useGeminiPick ? 'Independent AI pick from draw history' : `AI unavailable (${serverSmartPick.gemini_status || 'unknown'}); tap Smart Pick to retry`, set3Picks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id)).filter(Boolean)),
     );
     const oldPickCards = panel.children[3];
     const oldAlternates = panel.children[4];
