@@ -14,7 +14,7 @@ import os
 import re
 import threading
 import time
-from collections import Counter, OrderedDict
+from collections import OrderedDict
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -51,12 +51,9 @@ def _generate_gemini_color_pick(
     if not dice_rows:
         return None, "unavailable"
 
-    color_counts = Counter(color for row in dice_rows for color in row)
     prompt_data = {
         "color_ids": list(color_ids),
-        "round_count": len(dice_rows),
-        "all_history_color_counts": dict(color_counts),
-        "latest_100_rounds_oldest_to_newest": dice_rows[-100:],
+        "previous_rounds_oldest_to_newest": dice_rows[-100:],
     }
     payload_fingerprint = hashlib.sha256(
         json.dumps(prompt_data, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -74,8 +71,8 @@ def _generate_gemini_color_pick(
         "system_instruction": {
             "parts": [{
                 "text": (
-                    "You are an independent color-game forecaster. Review the supplied draws in chronological order before proposing the next three colors. "
-                    "Consider recent rounds, per-position transitions, frequency, streaks, and gaps alongside the longer-term counts. Explain nothing outside the JSON. Do not copy another picker's output. "
+                    "You are an independent color-game forecaster. Review the supplied previous rounds in chronological order, then choose the next three colors using your own judgment. "
+                    "Do not use or copy another picker's output. Explain nothing outside the JSON. "
                     "Past results are uncertain evidence and do not guarantee future outcomes; never claim a guaranteed hit rate or probability. "
                     "Return exactly three distinct valid color IDs from color_ids as JSON with the key colors, and no other keys."
                 )}
@@ -158,8 +155,8 @@ def generate_gemini_color_pick(user_id, history, color_ids):
     if not rows:
         return None, "unavailable"
     body = {"model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
-            "messages": [{"role": "system", "content": "Review the ordered draw history, including recent rounds, transitions, positions, streaks and frequency, then suggest three distinct valid colors. Return JSON only with a colors array. Past results do not guarantee future outcomes."},
-                         {"role": "user", "content": json.dumps({"color_ids": color_ids, "draws": rows})}],
+            "messages": [{"role": "system", "content": "Review the previous rounds in chronological order and independently choose the next three distinct valid colors using your own judgment. Return JSON only with a colors array. Past results do not guarantee future outcomes."},
+                         {"role": "user", "content": json.dumps({"color_ids": color_ids, "previous_rounds_oldest_to_newest": rows})}],
             "temperature": 0.3, "response_format": {"type": "json_object"}}
     url = "https://api.groq.com/openai/v1/chat/completions"
     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
