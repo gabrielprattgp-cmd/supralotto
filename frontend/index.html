@@ -5618,16 +5618,16 @@ async function runSmartAiPick(){
   if (CG_GAME_NAME !== CG_PULA_PUTI_NAME) {
     const renderComparisonCard = (title, subtitle, colorsForSet, fixedFirst = false) => {
       const section = document.createElement('section');
-      section.style.cssText = 'min-width:0;padding:16px 12px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.025)';
+      section.style.cssText = 'min-width:0;padding:10px 5px;border:1px solid rgba(255,255,255,.14);border-radius:9px;background:rgba(255,255,255,.025)';
       const colorCards = colorsForSet.map((color, index) => {
         const isFixed = fixedFirst && index === 0;
-        return `<div style="flex:1;min-width:0;text-align:center"><div style="box-sizing:border-box;width:100%;max-width:54px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,${color.hex}60,${color.hex}22);border:2px solid ${isFixed?'#2ecc71':color.hex};display:flex;align-items:center;justify-content:center;font-size:21px;margin:0 auto">${color.icon}</div><div style="font-size:8px;color:${color.hex};font-weight:700;margin-top:3px">${color.name}</div><div style="font-size:7px;font-weight:800;color:${isFixed?'#2ecc71':'var(--text3)'}">${isFixed?'HOT PICK':fixedFirst?'AI PICK':'3/3 PICK'}</div></div>`;
+        return `<div style="flex:1;min-width:0;text-align:center"><div style="box-sizing:border-box;width:100%;max-width:42px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,${color.hex}60,${color.hex}22);border:2px solid ${isFixed?'#2ecc71':color.hex};display:flex;align-items:center;justify-content:center;font-size:21px;margin:0 auto">${color.icon}</div><div style="font-size:8px;color:${color.hex};font-weight:700;margin-top:3px">${color.name}</div><div style="font-size:7px;font-weight:800;color:${isFixed?'#2ecc71':'var(--text3)'}">${isFixed?'HOT PICK':fixedFirst?'AI PICK':'3/3 PICK'}</div></div>`;
       }).join('');
-      section.innerHTML = `<div style="font-size:10px;font-weight:800;text-align:center;color:var(--text)">${title}</div><div style="font-size:8px;color:var(--text3);text-align:center;min-height:28px;line-height:1.5;margin:6px 0 14px">${subtitle}</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:10px">${colorCards}</div>`;
+      section.innerHTML = `<div style="font-size:10px;font-weight:800;text-align:center;color:var(--text)">${title}</div><div style="font-size:8px;color:var(--text3);text-align:center;min-height:25px;line-height:1.35;margin:3px 0 7px">${subtitle}</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:2px">${colorCards}</div>`;
       return section;
     };
     const comparison = document.createElement('div');
-    comparison.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin:16px 0 18px;align-items:stretch';
+    comparison.style.cssText = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0 12px;align-items:stretch';
     comparison.append(
       renderComparisonCard('SET 1 · LEGACY', 'Hot Pick + 2 AI Picks', legacyPickCols, true),
       renderComparisonCard('SET 2 · STATISTICAL', 'Statistical 3-color ranking', pickCols),
