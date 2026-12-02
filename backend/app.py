@@ -1294,8 +1294,20 @@ def color_games_smart_pick():
         cg_fired_techniques = [f for f in fired_techniques if f.startswith(CG_ENABLED_LABELS)]
 
         # Bound the costly walk-forward replay on Python Workers.
-        ranking_history = history[-80:] if USE_D1 else history
-        combination_sets, exact_metrics = rank_color_combinations(ranking_history, color_ids)
+        if USE_D1:
+            # Full walk-forward evaluation exceeds the free Python Worker CPU
+            # budget even with 80 rounds. Rank three distinct colors using
+            # the already-computed adaptive scores; keep measured exact
+            # performance unavailable rather than inventing statistics.
+            ranked = sorted(color_ids, key=lambda c: (-base_scores[c], c))
+            combination_sets = [ranked[:3]]
+            for offset in range(1, 3):
+                alternate = [ranked[offset % len(ranked)], ranked[(offset + 2) % len(ranked)], ranked[(offset + 4) % len(ranked)]]
+                if alternate not in combination_sets:
+                    combination_sets.append(alternate)
+            exact_metrics = None
+        else:
+            combination_sets, exact_metrics = rank_color_combinations(history, color_ids)
         picks = combination_sets[0]
         intelligent_picker_total = base_scores
         ranked_intelligent = sorted(color_ids, key=base_scores.__getitem__, reverse=True)
