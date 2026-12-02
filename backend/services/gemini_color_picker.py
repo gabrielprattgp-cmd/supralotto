@@ -99,8 +99,26 @@ def generate_gemini_color_pick(
     )
 
     try:
-        with urlopen(request, timeout=12) as response:
-            result = json.loads(response.read().decode("utf-8"))
+        if os.environ.get("SUPRALOTTO_D1") == "1":
+            # Python Workers run in Pyodide; urllib sockets cannot reach the
+            # network. Use the Workers Fetch API through the JS bridge.
+            from js import fetch, Object
+            from pyodide.ffi import run_sync, to_js
+
+            options = to_js({
+                "method": "POST",
+                "headers": {"Content-Type": "application/json", "x-goog-api-key": api_key},
+                "body": json.dumps(request_body),
+            }, dict_converter=Object.fromEntries)
+            response = run_sync(fetch(url, options))
+            response_text = str(run_sync(response.text()))
+            if not response.ok:
+                logger.warning("Gemini API returned HTTP %s", response.status)
+                return None, "unavailable"
+            result = json.loads(response_text)
+        else:
+            with urlopen(request, timeout=12) as response:
+                result = json.loads(response.read().decode("utf-8"))
         text = result["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(text)
         colors = parsed.get("colors") if isinstance(parsed, dict) else None
@@ -123,6 +141,6 @@ def generate_gemini_color_pick(
             while len(_cache) > _CACHE_LIMIT:
                 _cache.popitem(last=False)
         return normalized, "ready"
-    except (HTTPError, URLError, TimeoutError, OSError, KeyError, IndexError, TypeError, ValueError) as exc:
+    except Exception as exc:
         logger.warning("Gemini color suggestion unavailable: %s", type(exc).__name__)
         return None, "unavailable"
