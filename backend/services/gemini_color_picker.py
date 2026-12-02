@@ -154,25 +154,44 @@ def generate_gemini_color_pick(user_id, history, color_ids):
     rows = [row.get("dice", []) for row in history[-100:] if len(row.get("dice", [])) == 3]
     if not rows:
         return None, "unavailable"
-    body = {"model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
+    replacement_model = "openai/gpt-oss-120b"
+    configured_model = os.environ.get("GROQ_MODEL", replacement_model).strip()
+    # These models were retired for free/developer accounts. A previously
+    # configured Worker secret may still point to one after a code deploy.
+    retired_models = {"llama-3.3-70b-versatile", "llama-3.1-8b-instant"}
+    model = replacement_model if configured_model in retired_models else configured_model
+    body = {"model": model,
             "messages": [{"role": "system", "content": "Review the previous rounds in chronological order and independently choose the next three distinct valid colors using your own judgment. Return JSON only with a colors array. Past results do not guarantee future outcomes."},
                          {"role": "user", "content": json.dumps({"color_ids": color_ids, "previous_rounds_oldest_to_newest": rows})}],
             "temperature": 0.3, "response_format": {"type": "json_object"}}
     url = "https://api.groq.com/openai/v1/chat/completions"
     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
     try:
-        if os.environ.get("SUPRALOTTO_D1") == "1":
-            from js import fetch, Object
-            from pyodide.ffi import run_sync, to_js
-            response = run_sync(fetch(url, to_js({"method": "POST", "headers": headers, "body": json.dumps(body)}, dict_converter=Object.fromEntries)))
-            if not response.ok:
-                logger.warning("Groq API returned HTTP %s", response.status)
-                return None, f"groq_http_{response.status}"
-            result = json.loads(str(run_sync(response.text())))
-        else:
-            req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-            with urlopen(req, timeout=12) as response:
-                result = json.loads(response.read().decode("utf-8"))
+        for attempt in range(2):
+            if os.environ.get("SUPRALOTTO_D1") == "1":
+                from js import fetch, Object
+                from pyodide.ffi import run_sync, to_js
+                response = run_sync(fetch(url, to_js({"method": "POST", "headers": headers, "body": json.dumps(body)}, dict_converter=Object.fromEntries)))
+                status_code = response.status
+                if response.ok:
+                    result = json.loads(str(run_sync(response.text())))
+            else:
+                from urllib.error import HTTPError
+                req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+                try:
+                    with urlopen(req, timeout=12) as response:
+                        status_code = response.status
+                        result = json.loads(response.read().decode("utf-8"))
+                except HTTPError as exc:
+                    status_code = exc.code
+            if status_code == 200:
+                break
+            if status_code == 404 and body["model"] != replacement_model and attempt == 0:
+                logger.warning("Groq model %s not found; retrying with %s", body["model"], replacement_model)
+                body["model"] = replacement_model
+                continue
+            logger.warning("Groq API returned HTTP %s for model %s", status_code, body["model"])
+            return None, f"groq_http_{status_code}"
         values = json.loads(result["choices"][0]["message"]["content"]).get("colors")
         if not isinstance(values, list) or len(values) != 3 or not all(isinstance(x, str) for x in values):
             return None, "groq_invalid_response"
