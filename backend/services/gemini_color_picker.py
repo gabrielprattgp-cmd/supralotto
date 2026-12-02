@@ -37,7 +37,7 @@ def generate_gemini_color_pick(
     if not api_key:
         return None, "not_configured"
 
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite").strip()
     if not re.fullmatch(r"[A-Za-z0-9._-]+", model):
         logger.warning("Invalid GEMINI_MODEL value")
         return None, "unavailable"
