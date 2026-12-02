@@ -5461,8 +5461,16 @@ async function runSmartAiPick(){
   } catch (error) {
     if(requestSequence!==_smartPickRequestSequence)return;
     console.error('[SMART PICK] Server generation failed', error);
-    if (!lastAiPick) setPickStatus('Hindi makuha ang suggestions: ' + error.message);
-    showToast('Hindi makuha ang Smart Pick mula sa server. Subukan ulit.');
+    if (!lastAiPick && statusPanel) {
+      setPickStatus('Hindi makuha ang suggestions: ' + error.message);
+      const retry=document.createElement('button');
+      retry.type='button';
+      retry.textContent='Subukang muli ang Smart Pick';
+      retry.style.cssText='display:block;margin:8px auto;padding:8px 12px;border-radius:8px;background:var(--gold);border:0;cursor:pointer';
+      retry.addEventListener('click',()=>runSmartAiPick());
+      statusPanel.appendChild(retry);
+    }
+    if (lastAiPick) console.warn('[SMART PICK] Keeping the previous three sets until a new pick succeeds');
     return;
   }
   // A slower, older request must never overwrite a newer round's result.

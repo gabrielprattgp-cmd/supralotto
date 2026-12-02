@@ -817,7 +817,10 @@ def color_games_smart_pick():
 
     BACKTEST_MIN_ROUNDS = 8
     best_preset_name, best_preset_weights = "balanced", weight_presets["balanced"]
-    if n >= BACKTEST_MIN_ROUNDS:
+    # Python Workers have a small CPU budget. The repeated walk-forward
+    # replay is quadratic in history length and is not needed for the
+    # per-round ranking on D1. Keep it for the server deployment only.
+    if n >= BACKTEST_MIN_ROUNDS and not USE_D1:
         preset_hits = {name: 0 for name in weight_presets}
         preset_trials = {name: 0 for name in weight_presets}
         backtest_start = max(1, n - 30)  # cap backtest window for speed/recency
@@ -1343,7 +1346,7 @@ def color_games_smart_pick():
         "signals": ["color_movement", "position_transition", "recent_momentum", "absence_gap", "historical_pick_accuracy"],
         "storage": "postgresql" if USE_DATABASE else "local",
         "daily_master": daily_master,
-        "auto_optimized": n >= BACKTEST_MIN_ROUNDS,
+        "auto_optimized": n >= BACKTEST_MIN_ROUNDS and not USE_D1,
         "optimized_strategy": best_preset_name,
         "pattern_boosters": boosted_colors,
         "intelligent_picker": intelligent_picker,
