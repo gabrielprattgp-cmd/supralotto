@@ -962,7 +962,6 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
       <div id="aiNextPick" style="min-height:40px">
         <div style="font-size:12px;color:var(--text3);text-align:center;padding:8px">I-save muna ang resulta ng Color Games para mag-generate ang AI ng recommendation.</div>
       </div>
-      <div id="setWinCounters" style="margin-top:8px"></div>
       <div id="slotAiReason" style="font-size:12px;color:var(--text2);line-height:1.5;margin-top:6px;min-height:16px"></div>
     </div>
 
@@ -1177,7 +1176,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
     </div>
     <div id="ds_cardBody">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:2px"><span style="width:8px;height:8px;border-radius:50%;background:#2ecc71"></span><span style="font-size:13px;font-weight:700">Primary Storage</span></div>
-      <div style="font-size:11px;color:var(--text2);margin-left:16px">Neon PostgreSQL</div>
+      <div style="font-size:11px;color:var(--text2);margin-left:16px">Cloudflare D1</div>
       <div style="font-size:11px;color:#2ecc71;margin-left:16px">Connected and protected</div>
     </div>
   </div>
@@ -1286,11 +1285,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
   <div style="padding:14px 14px 90px">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
       <button onclick="navTo('profile');restoreProfileNavHighlight();" style="background:var(--surface2);border:1px solid var(--border2);color:var(--text);width:34px;height:34px;border-radius:8px;font-size:16px;cursor:pointer">←</button>
-      <div><div style="font-size:16px;font-weight:800">Database Storage</div><div style="font-size:11px;color:var(--text3)">Neon PostgreSQL only</div></div>
+      <div><div style="font-size:16px;font-weight:800">Database Storage</div><div style="font-size:11px;color:var(--text3)">Cloudflare D1</div></div>
     </div>
     <div class="card postgres-only-storage-card">
-      <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span style="width:10px;height:10px;border-radius:50%;background:#2ecc71"></span><strong style="font-size:14px">Neon PostgreSQL connected</strong></div>
-      <div style="font-size:12px;color:var(--text2);line-height:1.6">PostgreSQL is the only active storage server. Google Sheets synchronization and external backup requests are disabled.</div>
+      <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span style="width:10px;height:10px;border-radius:50%;background:#2ecc71"></span><strong style="font-size:14px">Cloudflare D1 storage</strong></div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.6">Color Game results and saved pick comparisons are stored in Cloudflare D1. Google Sheets synchronization is disabled.</div>
     </div>
 
     <!-- 1. Google Account -->
@@ -2259,12 +2258,14 @@ function _rebuildWinRecordsFromHistory(){
 // above: init/focus/visibilitychange/nav-to-Color-Games can all trigger this
 // within milliseconds of each other; only one real network call should fire.
 let _loadCgHistoryInFlight=null;
+let _cgSavedRevision=0;
 async function loadColorGameHistory(){
   if(_loadCgHistoryInFlight) return _loadCgHistoryInFlight;
   _loadCgHistoryInFlight=_loadColorGameHistoryImpl().finally(()=>{_loadCgHistoryInFlight=null;});
   return _loadCgHistoryInFlight;
 }
 async function _loadColorGameHistoryImpl(){
+  const startedAtRevision=_cgSavedRevision;
   let rows;
   console.log('[COLOR READ REQUEST] Starting — GET /color-games/results for ' + CG_PLATFORM + ' / ' + CG_GAME_NAME);
   try{
@@ -2278,6 +2279,9 @@ async function _loadColorGameHistoryImpl(){
     if (typeof showStorageUiError === 'function') showStorageUiError('Could not load your Color Game history from the server. Showing the last-loaded data.');
     return false;
   }
+  // A save can finish while this GET is in flight. Its older response must
+  // not replace the newly saved round and reset the visible counters.
+  if(startedAtRevision!==_cgSavedRevision)return false;
   // Backend-authoritative Rounds/Wins/Losses fetched alongside history so
   // F5/reload always shows the exact same numbers a save response just
   // showed — no separate frontend recomputation path to disagree with it.
@@ -2477,9 +2481,17 @@ async function saveActualColorGameResult(dice){
       cgStats.win_rate=cgStats.rounds?Math.round((cgStats.wins/cgStats.rounds)*10000)/100:0;
     }
     // Local counters already include this round; avoid a competing D1 stats request.
+    let comparisonPersisted=true;
     if(record){
       const mapped=_cgMapBackendRow(record);
       if(mapped){
+        // The POST response must echo the comparison snapshot saved with
+        // this round. Never silently count a save without its three sets.
+        if(comparisonNotes && !mapped.notes){
+          console.error('[SET WIN COUNTERS] Saved round returned without comparison notes', mapped.recordId);
+          comparisonPersisted=false;
+        }
+        _cgSavedRevision++;
         cgHistory.push({...mapped, round: cgHistory.length+1});
         renderSetWinCounters();
         console.log('[POST SAVE] History count:', cgHistory.length);
@@ -2497,7 +2509,7 @@ async function saveActualColorGameResult(dice){
     const tUiUpdate = performance.now();
     console.log(`[perf] UI Update t=${(tUiUpdate-tClick).toFixed(1)}ms`);
 
-    showToast('Nai-save ang resulta.');
+    showToast(comparisonPersisted?'Nai-save ang resulta.':'Nai-save ang resulta, pero hindi naitala ang Set 1–3 comparison.');
 
     return record;
   }catch(e){
@@ -5673,6 +5685,11 @@ async function runSmartAiPick(){
     const oldAlternates = panel.children[4];
     if (oldPickCards) oldPickCards.replaceWith(comparison);
     if (oldAlternates?.textContent.includes('Set 1 shown above')) oldAlternates.remove();
+    const counters=document.createElement('div');
+    counters.id='setWinCounters';
+    counters.style.cssText='margin:0 0 10px';
+    comparison.insertAdjacentElement('afterend',counters);
+    renderSetWinCounters();
 
   }
 
@@ -6224,7 +6241,7 @@ function _renderPrimaryStorageBlock(){
       <span style="width:8px;height:8px;border-radius:50%;background:#2ecc71;flex-shrink:0"></span>
       <span style="font-size:13px;font-weight:700">Primary Storage</span>
     </div>
-    <div style="font-size:11px;color:var(--text2);margin-bottom:2px;margin-left:16px">Neon PostgreSQL</div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:2px;margin-left:16px">Cloudflare D1</div>
     <div style="font-size:11px;color:#2ecc71;margin-left:16px">Connected and protected</div>`;
 }
 
@@ -6240,7 +6257,7 @@ function renderDataStorageCard(){
 
   if(POSTGRES_ONLY_MODE){
     body.innerHTML=`${_renderPrimaryStorageBlock()}
-      <div style="font-size:11px;color:var(--text2);line-height:1.5;margin-top:10px;padding:8px 10px;background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.2);border-radius:8px">PostgreSQL-only mode · No Google Sheets sync or external storage delay.</div>`;
+      <div style="font-size:11px;color:var(--text2);line-height:1.5;margin-top:10px;padding:8px 10px;background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.2);border-radius:8px">Cloudflare D1 storage · No Google Sheets sync or external storage delay.</div>`;
     return;
   }
 
@@ -6466,7 +6483,7 @@ async function disconnectGoogleSheets(){
   try{await ssApiCall('/google/disconnect',{method:'POST'});showToast('✓ Google Sheets backup disconnected. Your data stays safe in the cloud database.');refreshStorageUI(true);}catch(e){showToast('✗ '+e.message);}
 }
 function ssLearnMore(){
-  alert('SupraLotto stores your results in a secure cloud database (Neon PostgreSQL) — this is your primary storage and it\'s always on, no setup required.\n\nGoogle Sheets is a completely optional add-on. If you connect it, SupraLotto also keeps a spreadsheet copy of your history in your own Google account for backup, external viewing, sharing, or manual analysis. Your data is never at risk if you skip this or disconnect it later.');
+  alert('SupraLotto stores your results and saved pick comparisons in Cloudflare D1. Generated suggestions are recorded with the actual result when you save it.');
 }
 
 // ── Storage Settings screen ──────────────────────────────────
