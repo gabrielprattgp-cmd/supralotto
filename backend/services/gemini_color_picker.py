@@ -74,8 +74,8 @@ def _generate_gemini_color_pick(
         "system_instruction": {
             "parts": [{
                 "text": (
-                    "You are an independent color-game forecaster. Analyze the supplied past draw combinations directly and choose your own approach for suggesting the next three-color combination. "
-                    "Do not copy, combine, or follow another picker's colors or a predefined hot/cold, frequency, streak, transition, or position rule. "
+                    "You are an independent color-game forecaster. Review the supplied draws in chronological order before proposing the next three colors. "
+                    "Consider recent rounds, per-position transitions, frequency, streaks, and gaps alongside the longer-term counts. Explain nothing outside the JSON. Do not copy another picker's output. "
                     "Past results are uncertain evidence and do not guarantee future outcomes; never claim a guaranteed hit rate or probability. "
                     "Return exactly three distinct valid color IDs from color_ids as JSON with the key colors, and no other keys."
                 )}
@@ -86,7 +86,7 @@ def _generate_gemini_color_pick(
             "parts": [{"text": json.dumps(prompt_data, separators=(",", ":"))}],
         }],
         "generationConfig": {
-            "temperature": 0.7,
+            "temperature": 0.3,
             "responseMimeType": "application/json",
         },
     }
@@ -158,9 +158,9 @@ def generate_gemini_color_pick(user_id, history, color_ids):
     if not rows:
         return None, "unavailable"
     body = {"model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
-            "messages": [{"role": "system", "content": "Analyze past color draws independently and suggest three distinct valid colors. Return JSON only with a colors array. Past results do not guarantee future outcomes."},
+            "messages": [{"role": "system", "content": "Review the ordered draw history, including recent rounds, transitions, positions, streaks and frequency, then suggest three distinct valid colors. Return JSON only with a colors array. Past results do not guarantee future outcomes."},
                          {"role": "user", "content": json.dumps({"color_ids": color_ids, "draws": rows})}],
-            "temperature": 0.7, "response_format": {"type": "json_object"}}
+            "temperature": 0.3, "response_format": {"type": "json_object"}}
     url = "https://api.groq.com/openai/v1/chat/completions"
     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
     try:

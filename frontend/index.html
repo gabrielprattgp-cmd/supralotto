@@ -5650,28 +5650,17 @@ async function runSmartAiPick(){
     const hotHits = comparisonRows.filter(entry => entry.set1_hot_dice1_hit).length;
     // All three counters use the same saved rounds; Set 3 is the standalone Gemini output.
     // All counters share rounds that have predictions for all three sets and a ready Gemini result.
-    const comparableRows = comparisonRows.filter(entry =>
-      ['gemini','groq'].includes(entry.set3_source) &&
-      ['set1','set2','set3'].every(key => Array.isArray(entry[key]) && entry[key].length === 3)
-    );
-    const rounds = comparableRows.length;
-    const tripleRows = comparableRows.filter(entry => entry.actual_triple_same && entry.actual_triple_color);
-    // One round counts as one win as soon as at least one selected color appears.
-    const wins = key => comparableRows.filter(entry => Number(entry[key + '_match_count']) >= 1).length;
-    const exactTwoHits = key => comparableRows.filter(entry => Number(entry[key + '_match_count']) === 2).length;
-    // A separate counter records rounds where all three selected colors matched.
-    const threeColorHits = key => comparableRows.filter(entry => Number(entry[key + '_match_count']) === 3).length;
-    const tripleHits = key => tripleRows.filter(entry => entry[key].includes(entry.actual_triple_color)).length;
-    const set1Wins = wins('set1'), set2Wins = wins('set2'), set3Wins = wins('set3');
-    const set1Three = threeColorHits('set1'), set2Three = threeColorHits('set2'), set3Three = threeColorHits('set3');
-    const set1Triples = tripleHits('set1'), set2Triples = tripleHits('set2'), set3Triples = tripleHits('set3');
+    // Each set has its own denominator: Gemini/Groq downtime must not hide
+    // genuine recorded Set 1 and Set 2 results.
+    const rowsFor = key => comparisonRows.filter(entry => Array.isArray(entry[key]) && entry[key].length === 3 && Number.isFinite(Number(entry[key + '_match_count'])));
+    const setRows = {set1:rowsFor('set1'),set2:rowsFor('set2'),set3:rowsFor('set3')};
     const scoreboard = document.createElement('div');
     scoreboard.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 0 9px;text-align:center;font-size:9px';
     const pct = (hits, n) => n ? `${(100*hits/n).toFixed(1)}%` : '0.0%';
-    const scoreCard = (name, winCount, twoCount, threeCount, triples) => `<div style="padding:7px 3px;background:var(--surface2);border-radius:6px"><strong>${name}</strong><div style="margin-top:4px">${winCount}/${rounds} (${pct(winCount,rounds)})</div><div style="color:var(--text3)">Rounds with at least 1 matching color</div><div style="margin-top:4px">${twoCount}/${rounds} (${pct(twoCount,rounds)})</div><div style="color:var(--text3)">Rounds matching exactly 2 colors</div><div style="margin-top:4px">${threeCount}/${rounds} (${pct(threeCount,rounds)})</div><div style="color:var(--text3)">Rounds matching all 3 colors</div><div style="margin-top:4px">${triples}/${tripleRows.length} (${pct(triples,tripleRows.length)})</div><div style="color:var(--text3)">Triple-same color hits</div></div>`;
-    scoreboard.innerHTML = `<div style="grid-column:1/-1;padding:5px;background:var(--surface2);border-radius:6px"><strong>${rounds}</strong> same comparison rounds · <strong>${tripleRows.length}</strong> triple-same outcomes in those rounds</div>${scoreCard('SET 1 LEGACY',set1Wins,exactTwoHits('set1'),set1Three,set1Triples)}${scoreCard('SET 2 STATISTICAL',set2Wins,exactTwoHits('set2'),set2Three,set2Triples)}${scoreCard('SET 3 AI',set3Wins,exactTwoHits('set3'),set3Three,set3Triples)}<div style="grid-column:1/-1;color:var(--text3);font-size:8px">One round is one win if at least one selected color appears. Set 3 uses Gemini or Groq; triple-same hit means the set includes the color shown on all three dice.</div>`;
-    const metricPanel = [...panel.children].find(child => child.textContent.includes('Exact 3/3 performance'));
-    if (metricPanel) panel.insertBefore(scoreboard, metricPanel);
+    const scoreCard = (name, key) => {const rows=setRows[key], total=rows.length, triples=rows.filter(entry=>entry.actual_triple_same && entry.actual_triple_color);const count=n=>rows.filter(entry=>Number(entry[key+'_match_count'])===n).length;const tripleHits=triples.filter(entry=>entry[key].includes(entry.actual_triple_color)).length;return `<div style="padding:7px 3px;background:var(--surface2);border-radius:6px"><strong>${name}</strong><div style="margin-top:4px">1 kulay: ${count(1)}/${total} (${pct(count(1),total)})</div><div>2 kulay: ${count(2)}/${total} (${pct(count(2),total)})</div><div>3 kulay: ${count(3)}/${total} (${pct(count(3),total)})</div><div>3 magkakapareho: ${tripleHits}/${triples.length} (${pct(tripleHits,triples.length)})</div><div style="color:var(--text3);margin-top:3px">${total} recorded picks</div></div>`;};
+    scoreboard.innerHTML = `<div style="grid-column:1/-1;padding:5px;background:var(--surface2);border-radius:6px">Recorded results per set · percentages use that set's saved picks</div>${scoreCard('SET 1 LEGACY','set1')}${scoreCard('SET 2 STATISTICAL','set2')}${scoreCard('SET 3 AI','set3')}`;
+    // Cloudflare returns no exact_metrics; insert next to the three sets.
+    comparison.insertAdjacentElement('afterend', scoreboard);
   }
 
   // The mastery work is intentionally backgrounded. Poll once shortly after
