@@ -962,6 +962,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
       <div id="aiNextPick" style="min-height:40px">
         <div style="font-size:12px;color:var(--text3);text-align:center;padding:8px">I-save muna ang resulta ng Color Games para mag-generate ang AI ng recommendation.</div>
       </div>
+      <div id="setWinCounters" style="margin-top:8px"></div>
       <div id="slotAiReason" style="font-size:12px;color:var(--text2);line-height:1.5;margin-top:6px;min-height:16px"></div>
     </div>
 
@@ -2191,6 +2192,7 @@ function setColorGameMode(mode){
   // Wipe cached state and the panel immediately, synchronously, before
   // kicking off the reload for the new mode.
   cgHistory = [];
+  renderSetWinCounters();
   window._cgIntelligentPicker = null;
   window._cgPatternBoosters = [];
   const panel = document.getElementById('aiNextPick');
@@ -2285,6 +2287,7 @@ async function _loadColorGameHistoryImpl(){
     .filter(Boolean)
     .sort((a, b) => new Date(a.ts) - new Date(b.ts))
     .map((e, i) => ({ ...e, round: i + 1 }));
+  renderSetWinCounters();
   // Start suggestions before optional dashboard renderers can interrupt loading.
   if (cgHistory.length) runSmartAiPick().catch(error => console.error('[SMART PICK]', error));
   renderCgHistory();
@@ -2478,6 +2481,7 @@ async function saveActualColorGameResult(dice){
       const mapped=_cgMapBackendRow(record);
       if(mapped){
         cgHistory.push({...mapped, round: cgHistory.length+1});
+        renderSetWinCounters();
         console.log('[POST SAVE] History count:', cgHistory.length);
         renderCgHistory();renderPatternTracker();renderCgHotCold();renderHistoryStatsBanner();renderHomeColorPick();
       }
@@ -5339,8 +5343,8 @@ function renderPersonalWinningTracker(){
 // ════════════════════════════════════════
 // SUPRALOTTO OMEGA ENGINE v3 — 18 Signals
 // ════════════════════════════════════════
-function buildColorStats(){
-  const hist=cgHistory,N=hist.length;
+function buildColorStats(history=cgHistory){
+  const hist=history,N=hist.length;
   if(!N)return null;
   // FIX: was hardcoded to the full 6-color COLORS list, so Pula Puti mode
   // still listed Blue/Green/Yellow/Pink in Hot & Cold as "0 rounds / cold"
@@ -5426,6 +5430,23 @@ function determineStrategy(stats){
   if((entropy||0)<1.8&&stats.N>=8)return{name:'🧮 Low Entropy',desc:'Predictable session'};
   return{name:'⚖️ Balanced',desc:'Multi-signal optimal pick'};
 }
+function renderSetWinCounters(){
+  const target=document.getElementById('setWinCounters');
+  if(!target)return;
+  if(CG_GAME_NAME===CG_PULA_PUTI_NAME){target.replaceChildren();return;}
+  const comparisons=cgHistory.map(row=>{try{return JSON.parse(row.notes||'');}catch{return null;}})
+    .filter(row=>row?.experiment==='hot-pick-vs-exact-3of3-v1');
+  const pct=(hits,total)=>total?`${(100*hits/total).toFixed(1)}%`:'—';
+  const card=(label,key)=>{
+    const rows=comparisons.filter(row=>Array.isArray(row[key])&&row[key].length===3&&Number.isInteger(Number(row[key+'_match_count'])));
+    const total=rows.length;
+    const count=matches=>rows.filter(row=>Number(row[key+'_match_count'])===matches).length;
+    const triples=rows.filter(row=>row.actual_triple_same&&row.actual_triple_color);
+    const tripleHits=triples.filter(row=>row[key].includes(row.actual_triple_color)).length;
+    return `<div style="min-width:0;padding:8px 5px;background:var(--surface2);border-radius:7px"><strong>${label}</strong><div style="margin-top:5px">1 kulay: ${count(1)}/${total} (${pct(count(1),total)})</div><div>2 kulay: ${count(2)}/${total} (${pct(count(2),total)})</div><div>3 kulay: ${count(3)}/${total} (${pct(count(3),total)})</div><div>3 pare-pareho: ${tripleHits}/${triples.length} (${pct(tripleHits,triples.length)})</div><div style="color:var(--text3);margin-top:4px">${total} saved rounds</div></div>`;
+  };
+  target.innerHTML=`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;text-align:center;font-size:9px">${card('SET 1','set1')}${card('SET 2','set2')}${card('SET 3','set3')}</div>`;
+}
 let _smartPickRequestSequence=0;
 async function runSmartAiPick(){
   const requestSequence=++_smartPickRequestSequence;
@@ -5450,7 +5471,7 @@ async function runSmartAiPick(){
     statusPanel.appendChild(status);
   };
   if (!lastAiPick) setPickStatus('Awtomatikong kinukuha ang suggestions mula sa saved history...');
-  const stats=buildColorStats();
+  const stats=buildColorStats(cgHistory.slice(-100));
   let confidence=0,reasons=[];
   let serverSmartPick;
   try {
@@ -5511,7 +5532,7 @@ async function runSmartAiPick(){
   const isColorGamesMode = CG_GAME_NAME !== CG_PULA_PUTI_NAME;
   const geminiCandidate = Array.isArray(serverSmartPick.gemini_pick) ? serverSmartPick.gemini_pick.map(id=>String(id).trim().toUpperCase()) : [];
   const useGeminiPick = isColorGamesMode && ['ready','groq_ready'].includes(serverSmartPick.gemini_status) && geminiCandidate.length === 3 && new Set(geminiCandidate).size === 3 && geminiCandidate.every(id=>activeIds.has(id));
-  const set2Picks = [...picks];
+  let set2Picks = [...picks];
   const legacyHotPick = activePalette.slice().sort((a,b) =>
     (Number(stats?.last5Freq?.[b.id]) || 0) - (Number(stats?.last5Freq?.[a.id]) || 0) ||
     (Number(serverSmartPick.color_scores?.[b.id]) || 0) - (Number(serverSmartPick.color_scores?.[a.id]) || 0)
@@ -5523,6 +5544,14 @@ async function runSmartAiPick(){
     .slice(0,2) : picks;
   const legacyPicks = isColorGamesMode ? [legacyHotPick, ...legacyAiPicks] : [...picks];
   const set3Picks = useGeminiPick ? [...geminiCandidate] : [];
+  if (isColorGamesMode && useGeminiPick) {
+    // Hybrid: legacy and statistical rules plus the independent AI suggestion.
+    const hybridScore = id =>
+      (legacyPicks.includes(id) ? 4 - legacyPicks.indexOf(id) : 0) +
+      (picks.includes(id) ? 4 - picks.indexOf(id) : 0) +
+      (geminiCandidate.includes(id) ? 3 - geminiCandidate.indexOf(id) : 0);
+    set2Picks = [...activeIds].sort((a,b)=>hybridScore(b)-hybridScore(a)||a.localeCompare(b)).slice(0,3);
+  }
   confidence = Number(serverSmartPick.confidence) || confidence;
   const scores={};
   if (serverSmartPick.color_scores) {
@@ -5581,7 +5610,7 @@ async function runSmartAiPick(){
   console.log('[SMART PICK] Final picks:', picks.map(normalizeColor).join(', '));
 
   const exact = serverSmartPick.exact_metrics;
-  lastAiPick={tracking:exact?.tracking,picks:[...legacyPicks],exactPicks:isColorGamesMode?[...set2Picks]:null,set3Picks:[...set3Picks],set2Source:'statistical',set3Source:useGeminiPick?(serverSmartPick.gemini_status==='groq_ready'?'groq':'gemini'):'unavailable',structuredPicks,stratLabel:isColorGamesMode?'Fixed Hot Pick + 2 Intelligent AI Picks':`${serverSmartPick.model_stage || 'Adaptive'} Movement`,winPct,streakReserved:isColorGamesMode?legacyHotPick:reservedStreak};
+  lastAiPick={tracking:exact?.tracking,picks:[...legacyPicks],exactPicks:isColorGamesMode?[...set2Picks]:null,set3Picks:[...set3Picks],set2Source:useGeminiPick?'hybrid':'statistical_fallback',set3Source:useGeminiPick?(serverSmartPick.gemini_status==='groq_ready'?'groq':'gemini'):'unavailable',structuredPicks,stratLabel:isColorGamesMode?'Fixed Hot Pick + 2 Intelligent AI Picks':`${serverSmartPick.model_stage || 'Adaptive'} Movement`,winPct,streakReserved:isColorGamesMode?legacyHotPick:reservedStreak};
   const panel=document.getElementById('aiNextPick');if(!panel)return;
   const pickCols=set2Picks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id));
   const legacyPickCols=legacyPicks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id));
@@ -5637,30 +5666,14 @@ async function runSmartAiPick(){
     comparison.style.cssText = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0 12px;align-items:stretch';
     comparison.append(
       renderComparisonCard('SET 1 · LEGACY', 'Hot Pick + 2 AI Picks', legacyPickCols, true),
-      renderComparisonCard('SET 2 · STATISTICAL', 'Statistical 3-color ranking', pickCols),
+      renderComparisonCard('SET 2 · HYBRID', useGeminiPick ? 'Legacy + statistical + AI' : 'Statistical fallback · AI unavailable', pickCols),
       renderComparisonCard(useGeminiPick ? (serverSmartPick.gemini_status==='groq_ready'?'SET 3 · GROQ':'SET 3 · GEMINI') : 'SET 3 · WAITING', useGeminiPick ? 'Independent AI pick from draw history' : 'Available when AI pick is ready', set3Picks.map(id=>ALL_COLOR_DEFS.find(c=>c.id===id)).filter(Boolean)),
     );
     const oldPickCards = panel.children[3];
     const oldAlternates = panel.children[4];
     if (oldPickCards) oldPickCards.replaceWith(comparison);
     if (oldAlternates?.textContent.includes('Set 1 shown above')) oldAlternates.remove();
-    const comparisonRows = cgHistory.map(entry => {
-      try { return JSON.parse(entry.notes || ''); } catch { return null; }
-    }).filter(entry => entry?.experiment === 'hot-pick-vs-exact-3of3-v1');
-    const hotHits = comparisonRows.filter(entry => entry.set1_hot_dice1_hit).length;
-    // All three counters use the same saved rounds; Set 3 is the standalone Gemini output.
-    // All counters share rounds that have predictions for all three sets and a ready Gemini result.
-    // Each set has its own denominator: Gemini/Groq downtime must not hide
-    // genuine recorded Set 1 and Set 2 results.
-    const rowsFor = key => comparisonRows.filter(entry => Array.isArray(entry[key]) && entry[key].length === 3 && Number.isFinite(Number(entry[key + '_match_count'])));
-    const setRows = {set1:rowsFor('set1'),set2:rowsFor('set2'),set3:rowsFor('set3')};
-    const scoreboard = document.createElement('div');
-    scoreboard.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 0 9px;text-align:center;font-size:9px';
-    const pct = (hits, n) => n ? `${(100*hits/n).toFixed(1)}%` : '0.0%';
-    const scoreCard = (name, key) => {const rows=setRows[key], total=rows.length, triples=rows.filter(entry=>entry.actual_triple_same && entry.actual_triple_color);const count=n=>rows.filter(entry=>Number(entry[key+'_match_count'])===n).length;const tripleHits=triples.filter(entry=>entry[key].includes(entry.actual_triple_color)).length;return `<div style="padding:7px 3px;background:var(--surface2);border-radius:6px"><strong>${name}</strong><div style="margin-top:4px">1 kulay: ${count(1)}/${total} (${pct(count(1),total)})</div><div>2 kulay: ${count(2)}/${total} (${pct(count(2),total)})</div><div>3 kulay: ${count(3)}/${total} (${pct(count(3),total)})</div><div>3 magkakapareho: ${tripleHits}/${triples.length} (${pct(tripleHits,triples.length)})</div><div style="color:var(--text3);margin-top:3px">${total} recorded picks</div></div>`;};
-    scoreboard.innerHTML = `<div style="grid-column:1/-1;padding:5px;background:var(--surface2);border-radius:6px">Recorded results per set · percentages use that set's saved picks</div>${scoreCard('SET 1 LEGACY','set1')}${scoreCard('SET 2 STATISTICAL','set2')}${scoreCard('SET 3 AI','set3')}`;
-    // Cloudflare returns no exact_metrics; insert next to the three sets.
-    comparison.insertAdjacentElement('afterend', scoreboard);
+
   }
 
   // The mastery work is intentionally backgrounded. Poll once shortly after
