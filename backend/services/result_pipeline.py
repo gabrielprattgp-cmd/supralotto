@@ -385,8 +385,10 @@ def process_color_game_result(user_id: str, data: dict[str, Any], result_sheet: 
     # optimistic local counters from `evaluation` and picks up the
     # authoritative recompute on its next (non-blocking) GET
     # /api/color-games/stats poll.
-    _run_in_background(_background_color_game_stages, user_id, record, result_sheet)
-    jobs_enqueued = 4  # memory/prediction/pattern/statistics only; no external storage sync
+    is_d1 = os.environ.get("SUPRALOTTO_D1") == "1"
+    if not is_d1:
+        _run_in_background(_background_color_game_stages, user_id, record, result_sheet)
+    jobs_enqueued = 0 if is_d1 else 4  # memory/prediction/pattern/statistics only; no external storage sync
     timer.mark("background_enqueued")
     timer.report()
 
@@ -397,12 +399,12 @@ def process_color_game_result(user_id: str, data: dict[str, Any], result_sheet: 
     return {
         "record": record,
         "evaluation": evaluation,
-        "background_jobs_queued": True,
+        "background_jobs_queued": not is_d1,
         "google_sync": {"attempted": False, "disabled": True,
                          "reason": "PostgreSQL-only mode"},
-        "memory_sync": {"status": "processing_in_background"},
-        "predictions_evaluated": {"status": "processing_in_background"},
-        "patterns_refreshed": {"status": "processing_in_background"},
+        "memory_sync": {"status": "not_scheduled" if is_d1 else "processing_in_background"},
+        "predictions_evaluated": {"status": "not_scheduled" if is_d1 else "processing_in_background"},
+        "patterns_refreshed": {"status": "not_scheduled" if is_d1 else "processing_in_background"},
         "processed_at": _now(),
     }
 

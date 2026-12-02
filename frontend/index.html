@@ -2419,12 +2419,12 @@ async function saveActualColorGameResult(dice){
       // nothing had happened. So: only on a timeout (not on a real HTTP
       // error) we retry once with a much longer cap before giving up.
       try{
-        res = await ssApiCallRaw('/color-games/results', { method:'POST', body: JSON.stringify(payload), timeoutMs: 10000 });
+        res = await ssApiCallRaw('/color-games/results', { method:'POST', body: JSON.stringify(payload), timeoutMs: 12000 });
       }catch(firstErr){
         if(String(firstErr && firstErr.message)==='Request timed out'){
           console.warn('[colorGames] first save attempt timed out — retrying once with a longer timeout (possible Render cold start)');
           showToast('Waking up server, please wait…');
-          res = await ssApiCallRaw('/color-games/results', { method:'POST', body: JSON.stringify(payload), timeoutMs: 30000 });
+          throw firstErr; // Unknown outcome: never repeat a possibly committed POST.
         } else {
           throw firstErr;
         }
@@ -2434,8 +2434,7 @@ async function saveActualColorGameResult(dice){
       // discard the result. Queue it for the offline retry path and tell
       // the user plainly instead of pretending it saved.
       console.error('[colorGames] save failed, queuing for local retry', e);
-      queueOfflineColorGameSave(payload);
-      showToast('Saved locally, cloud sync pending.');
+      showToast('Hindi makumpirma ang save. Tingnan muna ang history bago subukang muli.');
       return null;
     }
 
@@ -2474,7 +2473,7 @@ async function saveActualColorGameResult(dice){
       else{cgStats.losses=(cgStats.losses||0)+1;}
       cgStats.win_rate=cgStats.rounds?Math.round((cgStats.wins/cgStats.rounds)*10000)/100:0;
     }
-    _refreshCgStatsInBackground();
+    // Local counters already include this round; avoid a competing D1 stats request.
     if(record){
       const mapped=_cgMapBackendRow(record);
       if(mapped){
@@ -5450,7 +5449,7 @@ async function runSmartAiPick(){
     status.textContent=message;
     statusPanel.appendChild(status);
   };
-  setPickStatus('Awtomatikong kinukuha ang suggestions mula sa saved history...');
+  if (!lastAiPick) setPickStatus('Awtomatikong kinukuha ang suggestions mula sa saved history...');
   const stats=buildColorStats();
   let confidence=0,reasons=[];
   let serverSmartPick;
@@ -5462,7 +5461,7 @@ async function runSmartAiPick(){
   } catch (error) {
     if(requestSequence!==_smartPickRequestSequence)return;
     console.error('[SMART PICK] Server generation failed', error);
-    setPickStatus('Hindi makuha ang suggestions: ' + error.message);
+    if (!lastAiPick) setPickStatus('Hindi makuha ang suggestions: ' + error.message);
     showToast('Hindi makuha ang Smart Pick mula sa server. Subukan ulit.');
     return;
   }
@@ -5470,7 +5469,7 @@ async function runSmartAiPick(){
   if(requestSequence!==_smartPickRequestSequence)return;
   if (!serverSmartPick || !Array.isArray(serverSmartPick.picks) || serverSmartPick.picks.length !== 3) {
     console.error('[SMART PICK] Invalid server response', serverSmartPick);
-    setPickStatus('Hindi kumpleto ang Smart Pick response ng server.');
+    if (!lastAiPick) setPickStatus('Hindi kumpleto ang Smart Pick response ng server.');
     showToast('Invalid ang Smart Pick response ng server.');
     return;
   }
